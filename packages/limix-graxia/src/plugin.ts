@@ -54,9 +54,8 @@ export function limixGraxia<Ctx extends object = Empty>(
 				);
 			}
 		},
-		onContext: ({ context, state }) => {
-			state.set(CONTEXT, context);
-			return pluginContext(
+		onContext: ({ context }) =>
+			pluginContext(
 				() => options.claims(context),
 				() => {
 					const { relations } = options;
@@ -64,12 +63,19 @@ export function limixGraxia<Ctx extends object = Empty>(
 						? relations(context)
 						: relations;
 				},
-			);
-		},
+			),
 		onExecute: remap,
 		onSubscribe: remap,
 		onResultChunk: ({ chunk, setChunk, state }) => {
-			const next = remapPayload(chunk, options.mapRefusal, state.get(CONTEXT));
+			// No context yet (a chunk sent before onExecute or onSubscribe ran, such
+			// as a failed socket message): the refusal keeps its own wording rather
+			// than meet a `mapRefusal` with no context.
+			const ctx = state.get(CONTEXT);
+			const next = remapPayload(
+				chunk,
+				ctx === undefined ? undefined : options.mapRefusal,
+				ctx,
+			);
 			if (next !== chunk) setChunk(next);
 		},
 	});

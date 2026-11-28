@@ -40,7 +40,7 @@ interface LimixAlxiaOptions<Ctx extends object = Empty> {
   claims: (ctx: Ctx) => Claims | Promise<Claims>
   relations?: RelationChecker | ((ctx: Ctx) => RelationChecker)
   app: RoutesOf // { routes, sockets? }: the app or group
-  mapRefusal?: (refusal: Refusal, ctx: Ctx) => RefusalAnswer | Response | undefined
+  mapRefusal?: (refusal: Refusal, ctx: Ctx) => RefusalAnswer | Response | undefined // REST: two arguments; limixGraphql's own takes (refusal, at, ctx)
   onUnavailable?: () => void
   onMismatch?: (problems: readonly string[]) => void
 }
@@ -53,7 +53,7 @@ function limixGuard<Ctx extends object = Empty>(options: LimixAlxiaOptions<Ctx>)
 | `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling, read once per request, only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`) |
 | `relations` | `RelationChecker \| (ctx) => RelationChecker` | none | The relations port; a function is called once per request, and only when the held rules use relations |
 | `app` | `{ routes, sockets? }` | required | The app (or group) the guard is used on, so its routes are checked against the rules |
-| `mapRefusal` | `(refusal, ctx) => RefusalAnswer \| Response \| undefined` | none | Rewords a refusal, or answers it yourself |
+| `mapRefusal` | `(refusal, ctx) => RefusalAnswer \| Response \| undefined` | none | Rewords a refusal, or answers it yourself. Two arguments here; the GraphQL one, on `limixGraphql`, takes `(refusal, at, ctx)` |
 | `onUnavailable` | `() => void` | none | Called once each time a source stops holding a fitting policy. With `limixGraphql` on the same options, REST and GraphQL report one outage once; each later outage is reported again, whichever side sees it |
 | `onMismatch` | `(problems: readonly string[]) => void` | `console.error` | Called once per policy that does not fit the app, with each cause; when absent, one `console.error` says it |
 
@@ -385,6 +385,9 @@ interface Refusal { readonly code: string; readonly status: number; readonly par
 interface RefusalAnswer { code?: string; status?: ErrorStatus; detail?: string } // ErrorStatus: alxia's 4xx and 5xx
 ```
 
+For a GraphQL field the form is `(refusal, at, ctx)`, given to
+[`limixGraphql`](#graphql), not here.
+
 `import type { ErrorStatus } from '@softistx/limix-alxia'` types a `mapRefusal` answer's `status` (alxia's 4xx and 5xx statuses).
 
 `detail` is the problem's `detail`, or the JSON body's `message`. Returning a
@@ -691,7 +694,7 @@ not a REST rule for `POST /graphql`. `limixGraphql` takes everything
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `limix` | `LimixAlxiaOptions` | required | The guard's options object, the same one |
-| `mapRefusal` | limix-graxia's `MapRefusal<ServerContext<Ctx>>` | none | Rewords a refused field's GraphQL error, and gets the context of its own operation as its third argument (`(refusal, at, ctx)`); the guard's REST `mapRefusal` is not used here |
+| `mapRefusal` | limix-graxia's `MapRefusal<ServerContext<Ctx>>`, `(refusal, at, ctx) => RefusalAnswer \| undefined` | none | Rewords a refused field's GraphQL error; `at` is the field, `ctx` the context of the refusal's own operation. Three arguments, unlike the guard's REST `mapRefusal` `(refusal, ctx)`, which is not used here |
 | `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | A named field that is non-null would turn a refusal into a null parent; `'refuse'` rejects it at setup |
 
 The extras are exported as `LimixGraphqlExtras<Ctx extends object = Empty>` from
@@ -703,6 +706,50 @@ joined to `graphql()`'s, which has five generics) is not exported, so a new
 import type { LimixGraphqlExtras } from '@softistx/limix-alxia/graphql'
 
 const extras: LimixGraphqlExtras = { limix }
+```
+
+### `mapRefusal` on a GraphQL field
+
+`mapRefusal` gets `(refusal, at, ctx)`. `ctx` is the context of the operation
+the refusal belongs to: a `ServerContext<Ctx>`, from `@softistx/alxia-graphql`,
+which is what the schema's resolvers receive. It holds the `request`, `url`,
+`ip`, `set`, `pathParams`, `connectionParams` (over a WebSocket), `signal`, and
+what the app's middlewares added. Two operations in flight, or two
+subscriptions on one socket, each get their own.
+
+```ts
+import { alxia } from '@softistx/alxia'
+import { limixGraphql } from '@softistx/limix-alxia/graphql'
+import { buildSchema } from 'graphql'
+import { compilePolicy, definePolicy } from '@softistx/limix'
+
+const policy = compilePolicy(definePolicy({
+  limix: 1,
+  global: { unmatched: 'deny' },
+  graphql: { Query: { me: { authenticated: true } } },
+}))
+const app = alxia()
+const limix = {
+  policy,
+  app,
+  claims: (ctx: { request: Request }) => ({
+    authenticated: ctx.request.headers.has('authorization'),
+  }),
+}
+
+const words: Record<string, string> = { fr: 'Connexion requise' }
+
+limixGraphql(app, {
+  schema: buildSchema('type Query { me: String }'),
+  limix,
+  // The refusal's message, in the language of the request that caused it.
+  mapRefusal: (refusal, at, ctx) => {
+    const lang = ctx.request.headers.get('accept-language')?.slice(0, 2) ?? 'en'
+    return refusal.status === 401 && at.root
+      ? { message: words[lang] ?? 'Sign in first' }
+      : undefined
+  },
+})
 ```
 
 `Ctx` is the app's context (`Alxia<Ctx>`), not the request's; it defaults to an

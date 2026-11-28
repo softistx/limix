@@ -238,9 +238,9 @@ const byLanguage: MapRefusal<Host> = (refusal, _at, ctx) => {
 }
 ```
 
-For a refusal a resolver threw itself, `ctx` is the context the whole
-operation runs with: the host context plus what the plugin added (`limix`).
-Without the plugin (`guardSchema` alone) it is the resolver's own context.
+A guarded field's refusal gets the resolver's context, with or without the
+plugin; a refusal a resolver threw is reworded only by the plugin, with the
+operation's context.
 
 ```ts
 interface RefusalAt { type: string; field: string; root?: boolean }
@@ -250,7 +250,8 @@ interface RefusalAnswer { code?: string; message?: string; status?: number }
 `at.type` is `''` for a refusal a resolver threw itself (below): a result's
 error carries the field and its path but not its parent type.
 
-`refusalError(refusal, { mapRefusal?, at?, topLevel?, ctx? })` builds the same error;
+`refusalError<Ctx>(refusal, { mapRefusal?, ctx?, at?, topLevel? })` builds the same error
+(`RefusalErrorOptions<Ctx>`: a `mapRefusal` comes with the `ctx` it gets, of the same type);
 `topLevel` says whether it sits at the top of the operation (it asks for the
 `http` status) and defaults to `at.root`; `ctx` is handed to `mapRefusal` as its
 third argument. Use it when you call `evaluateField`
