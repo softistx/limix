@@ -64,6 +64,7 @@ describe('refusalError', () => {
 				seen.push(refusal.code, at);
 				return { code: 'mine', status: 404 };
 			},
+			ctx: {},
 			at: { type: 'Query', field: 'me', root: true },
 		});
 		expect(error.message).toBe('mine');
@@ -74,12 +75,54 @@ describe('refusalError', () => {
 		});
 		expect(seen[1]).toEqual({ type: 'Query', field: 'me', root: true });
 		expect(
-			refusalError(forbidden, { mapRefusal: () => ({ message: 'words' }) })
-				.message,
+			refusalError(forbidden, {
+				mapRefusal: () => ({ message: 'words' }),
+				ctx: {},
+			}).message,
 		).toBe('words');
 		expect(
-			refusalError(forbidden, { mapRefusal: () => undefined }).message,
+			refusalError(forbidden, { mapRefusal: () => undefined, ctx: {} }).message,
 		).toBe('auth.errors.forbidden');
+	});
+
+	test('mapRefusal gets the context as its third argument', () => {
+		const ctx = { tenant: 'acme' };
+		const seen: unknown[] = [];
+		refusalError(forbidden, {
+			mapRefusal: (_refusal, _at, given) => {
+				seen.push(given);
+				return undefined;
+			},
+			ctx,
+		});
+		expect(seen).toEqual([ctx]);
+		expect(seen[0]).toBe(ctx);
+	});
+
+	test('ctx is typed: required beside a mapRefusal, and the hook reads it inline', () => {
+		const wording = (lang: string) =>
+			refusalError(forbidden, {
+				mapRefusal: (_refusal, _at, ctx) => ({ code: `${ctx.lang}.refused` }),
+				ctx: { lang },
+			}).message;
+		expect(wording('fr')).toBe('fr.refused');
+		// @ts-expect-error a mapRefusal needs the context it gets
+		refusalError(forbidden, { mapRefusal: () => undefined });
+		refusalError(forbidden, {
+			// @ts-expect-error the context must be the hook's own type
+			mapRefusal: (_refusal, _at, ctx: { lang: string }) => ({
+				code: ctx.lang,
+			}),
+			// @ts-expect-error a number is no context
+			ctx: 42,
+		});
+		refusalError(forbidden, {
+			mapRefusal: (_refusal, _at, ctx: { lang: string }) => ({
+				code: ctx.lang,
+			}),
+			// @ts-expect-error the context lacks `lang`
+			ctx: { tenant: 'acme' },
+		});
 	});
 
 	test('options may forward undefined fields', () => {

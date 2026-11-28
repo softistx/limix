@@ -216,7 +216,8 @@ a short life), so the client reconnects and the claims are read again.
 **When:** a resolver threw a `LimixRefusal` itself and `mapRefusal` ran on it.
 **Why:** the error in a result names the field and its path, not its parent
 type. A refusal a guarded field made carries the real type.
-**Fix:** decide on `at.field`, the refusal's code or its params.
+**Fix:** decide on `at.field`, the refusal's code or its params, or on the
+context `mapRefusal` gets as its third argument.
 
 ### `canOf: claims must be an object`
 

@@ -15,7 +15,7 @@ import {
 import { claimsOf, relationsOf } from './claims';
 import { governs } from './governs';
 import type { LimixGraxiaOptions, RefusalAt } from './options';
-import { refusalError } from './refusal';
+import { type RefusalErrorOptions, refusalError } from './refusal';
 import { checkPolicy } from './setup-check';
 
 type Resolver = GraphQLFieldResolver<unknown, unknown>;
@@ -85,11 +85,12 @@ async function enforce(
 	const policy =
 		held ?? new LimixRefusal(CODE_UNAVAILABLE, 503, { reason: 'no-policy' });
 	if (isLimixRefusal(policy))
-		throw refusalError(policy, {
+		throw refusalError<object>(policy, {
 			mapRefusal: options.mapRefusal,
 			at,
 			topLevel: top,
-		});
+			ctx,
+		} as RefusalErrorOptions<object>);
 	const decision = await evaluateField(policy, {
 		type: at.type,
 		field: at.field,
@@ -101,11 +102,12 @@ async function enforce(
 		relations: relationsOf(ctx, options.relations),
 	});
 	if (!decision.allow)
-		throw refusalError(decision.refusal, {
+		throw refusalError<object>(decision.refusal, {
 			mapRefusal: options.mapRefusal,
 			at,
 			topLevel: top,
-		});
+			ctx,
+		} as RefusalErrorOptions<object>);
 }
 
 /**

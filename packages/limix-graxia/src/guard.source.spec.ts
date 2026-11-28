@@ -35,6 +35,21 @@ describe('guardSchema, policy source', () => {
 		expect(reports).toBe(2);
 	});
 
+	test('the no-policy outage hands mapRefusal the context of its call', async () => {
+		const seen: unknown[] = [];
+		const schema = guardSchema(fixtureSchema(), {
+			policy: mutableSource(),
+			claims: () => claims.admin,
+			mapRefusal: (_r, _at, ctx: { lang?: string }) => {
+				seen.push(ctx.lang);
+				return { code: `${ctx.lang}.down` };
+			},
+		});
+		const result = await run(schema, '{ open }', { lang: 'fr' });
+		expect(seen).toEqual(['fr']);
+		expect(result.errors?.[0]?.message).toBe('fr.down');
+	});
+
 	test('follows a swap of the policy without a new schema', async () => {
 		const source = mutableSource(policy);
 		const schema = guardSchema(fixtureSchema(), {

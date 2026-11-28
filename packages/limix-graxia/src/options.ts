@@ -25,9 +25,15 @@ export interface RefusalAnswer {
 	status?: number;
 }
 
-export type MapRefusal = (
+/**
+ * Rewords a refusal. `ctx` is the context of the operation the refusal belongs
+ * to (the resolver's context for a guarded field, the operation's own context
+ * for a refusal a resolver threw), never another operation's.
+ */
+export type MapRefusal<Ctx extends object = Empty> = (
 	refusal: Refusal,
 	at: RefusalAt,
+	ctx: Ctx,
 ) => RefusalAnswer | undefined;
 
 export interface LimixGraxiaOptions<Ctx extends object = Empty> {
@@ -37,8 +43,8 @@ export interface LimixGraxiaOptions<Ctx extends object = Empty> {
 	claims: (ctx: Ctx) => Claims | Promise<Claims>;
 	/** The relations port, or a function of the context. */
 	relations?: RelationChecker | ((ctx: Ctx) => RelationChecker);
-	/** Rewords a refusal's code, message or status. */
-	mapRefusal?: MapRefusal;
+	/** Rewords a refusal's code, message or status; it also gets the context of the operation (to word it in the caller's language, say). */
+	mapRefusal?: MapRefusal<Ctx>;
 	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it at `guardSchema`; a `public` rule is exempt, it never refuses. */
 	nonNull?: 'refuse' | 'allow';
 	/** Called once each time a policy source stops holding a policy. */

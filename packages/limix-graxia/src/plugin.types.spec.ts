@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, test } from 'bun:test';
 import { createGraxia, type Empty } from '@softistx/graxia';
 import { guardSchema } from './guard';
-import type { LimixGraxiaOptions } from './options';
+import type { LimixGraxiaOptions, MapRefusal } from './options';
 import { limixGraxia } from './plugin';
 import { claims, fixtureSchema, policy } from './schema.fixtures';
 
@@ -29,6 +29,47 @@ describe('limixGraxia(), the host context type', () => {
 			context: () => ({ tenant: 'acme' }),
 		});
 		expect(true).toBe(true);
+	});
+});
+
+describe('MapRefusal, the context argument', () => {
+	test('a function of two arguments still type-checks', () => {
+		const two: MapRefusal = (refusal, at) => ({
+			code: `${refusal.code}.${at.field}`,
+		});
+		const options: LimixGraxiaOptions = {
+			policy,
+			claims: () => claims.anon,
+			mapRefusal: two,
+		};
+		expect(options.mapRefusal).toBe(two);
+	});
+
+	test('a function of three arguments sees the options context', () => {
+		interface Host {
+			request: Request;
+			lang: string;
+		}
+		const options: LimixGraxiaOptions<Host> = {
+			policy,
+			claims: (ctx) => (ctx.request ? claims.anon : claims.admin),
+			mapRefusal: (_refusal, _at, ctx) => {
+				expectTypeOf(ctx).toEqualTypeOf<Host>();
+				return { code: ctx.lang };
+			},
+		};
+		expect(options.mapRefusal).toBeDefined();
+		expectTypeOf<Parameters<MapRefusal>[2]>().toEqualTypeOf<Empty>();
+	});
+
+	test('a context-reading hook is refused under the empty context', () => {
+		const bare: LimixGraxiaOptions = {
+			policy,
+			claims: () => claims.anon,
+			// @ts-expect-error a bare options type has an empty context, with no `lang`
+			mapRefusal: (_refusal, _at, ctx) => ({ code: ctx.lang }),
+		};
+		expect(bare).toBeDefined();
 	});
 });
 

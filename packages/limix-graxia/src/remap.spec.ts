@@ -22,6 +22,20 @@ describe('remapPayload', () => {
 		});
 	});
 
+	test('mapRefusal gets the context passed to remapPayload', () => {
+		const ctx = { lang: 'fr' };
+		const seen: unknown[] = [];
+		remapPayload(
+			{ errors: [thrown(['me'])] },
+			(_r, _at, given) => {
+				seen.push(given);
+				return undefined;
+			},
+			ctx,
+		);
+		expect(seen[0]).toBe(ctx);
+	});
+
 	test('a nested path carries no http, and mapRefusal sees the field', () => {
 		const seen: unknown[] = [];
 		const result = remapPayload(

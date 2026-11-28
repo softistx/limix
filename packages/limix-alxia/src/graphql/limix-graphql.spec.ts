@@ -42,6 +42,31 @@ describe('limixGraphql', () => {
 		expect((await query(app, '{ secret }', 'admin')).status).toBe(200);
 	});
 
+	test('mapRefusal gets the request context of its own operation', async () => {
+		const { app } = graphqlApp(
+			{},
+			{
+				mapRefusal: (_refusal, _at, ctx) => ({
+					code: `${ctx.request.headers.get('x-lang')}.refused`,
+				}),
+			},
+		);
+		const ask = async (lang: string) => {
+			const res = await app.fetch(
+				new Request('http://localhost/graphql', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json', 'x-lang': lang },
+					body: JSON.stringify({ query: '{ me }' }),
+				}),
+			);
+			return (await res.json()).errors[0].extensions.code;
+		};
+		expect(await Promise.all([ask('fr'), ask('en')])).toEqual([
+			'fr.refused',
+			'en.refused',
+		]);
+	});
+
 	test('a nested refusal keeps the partial data at 200', async () => {
 		const { app } = graphqlApp();
 		const res = await query(app, '{ note { id body } }');
