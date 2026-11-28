@@ -6,6 +6,7 @@ import {
 	isPolicySource,
 	LimixRefusal,
 	outageReporter,
+	type Refusal,
 } from '@softistx/limix';
 import {
 	defaultFieldResolver,
@@ -15,7 +16,7 @@ import {
 import { claimsOf, relationsOf } from './claims';
 import { governs } from './governs';
 import type { LimixGraxiaOptions, RefusalAt } from './options';
-import { type RefusalErrorOptions, refusalError } from './refusal';
+import { buildRefusalError } from './refusal';
 import { checkPolicy } from './setup-check';
 
 type Resolver = GraphQLFieldResolver<unknown, unknown>;
@@ -80,18 +81,21 @@ async function enforce(
 	const [parent, args, ctx, info] = call;
 	const { options } = guard;
 	const top = info.path.prev === undefined;
-	// Decided on this snapshot alone: a policy that lands while the claims are
-	// read was never checked against the schema, so it must not judge this call.
-	const policy =
-		held ?? new LimixRefusal(CODE_UNAVAILABLE, 503, { reason: 'no-policy' });
-	if (isLimixRefusal(policy))
-		throw refusalError<object>(policy, {
-			mapRefusal: options.mapRefusal,
+	// No context (a bare graphql-js `execute`): the refusal keeps its own
+	// wording rather than meet a `mapRefusal` with none (as the plugin does).
+	const refuse = (refusal: Refusal) =>
+		buildRefusalError(refusal, {
+			mapRefusal: ctx === undefined ? undefined : options.mapRefusal,
 			statusExtension: options.statusExtension,
 			at,
 			topLevel: top,
 			ctx,
-		} as RefusalErrorOptions<object>);
+		});
+	// Decided on this snapshot alone: a policy that lands while the claims are
+	// read was never checked against the schema, so it must not judge this call.
+	const policy =
+		held ?? new LimixRefusal(CODE_UNAVAILABLE, 503, { reason: 'no-policy' });
+	if (isLimixRefusal(policy)) throw refuse(policy);
 	const decision = await evaluateField(policy, {
 		type: at.type,
 		field: at.field,
@@ -102,14 +106,7 @@ async function enforce(
 		info,
 		relations: relationsOf(ctx, options.relations),
 	});
-	if (!decision.allow)
-		throw refusalError<object>(decision.refusal, {
-			mapRefusal: options.mapRefusal,
-			statusExtension: options.statusExtension,
-			at,
-			topLevel: top,
-			ctx,
-		} as RefusalErrorOptions<object>);
+	if (!decision.allow) throw refuse(decision.refusal);
 }
 
 /**

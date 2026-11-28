@@ -27,11 +27,13 @@ describe('remapPayload', () => {
 		const seen: unknown[] = [];
 		remapPayload(
 			{ errors: [thrown(['me'])] },
-			(_r, _at, given) => {
-				seen.push(given);
-				return undefined;
+			{
+				mapRefusal: (_r, _at, given) => {
+					seen.push(given);
+					return undefined;
+				},
+				ctx,
 			},
-			ctx,
 		);
 		expect(seen[0]).toBe(ctx);
 	});
@@ -40,9 +42,11 @@ describe('remapPayload', () => {
 		const seen: unknown[] = [];
 		const result = remapPayload(
 			{ errors: [thrown(['note', 'body'])] },
-			(_r, at) => {
-				seen.push(at);
-				return { code: 'mine' };
+			{
+				mapRefusal: (_r, at) => {
+					seen.push(at);
+					return { code: 'mine' };
+				},
 			},
 		);
 		const [error] = result.errors as GraphQLError[];

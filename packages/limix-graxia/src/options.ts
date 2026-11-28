@@ -22,7 +22,10 @@ export interface RefusalAt {
 export interface RefusalAnswer {
 	code?: string;
 	message?: string;
+	/** An HTTP error status, 400 to 599; anything else throws. */
 	status?: number;
+	/** Replaces the refusal's `params` (`{}` leaves an empty object); `null` drops them from `extensions`. */
+	params?: Record<string, unknown> | null;
 }
 
 /**

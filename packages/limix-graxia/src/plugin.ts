@@ -42,12 +42,11 @@ export function limixGraxia<Ctx extends object = Empty>(
 		return (done: OnExecuteDone) => {
 			if (done.result !== undefined) {
 				done.setResult(
-					remapPayload(
-						done.result,
-						options.mapRefusal,
+					remapPayload(done.result, {
+						mapRefusal: options.mapRefusal,
 						ctx,
-						options.statusExtension,
-					),
+						statusExtension: options.statusExtension,
+					}),
 				);
 			}
 		};
@@ -78,12 +77,11 @@ export function limixGraxia<Ctx extends object = Empty>(
 			// as a failed socket message): the refusal keeps its own wording rather
 			// than meet a `mapRefusal` with no context.
 			const ctx = state.get(CONTEXT);
-			const next = remapPayload(
-				chunk,
-				ctx === undefined ? undefined : options.mapRefusal,
+			const next = remapPayload(chunk, {
+				mapRefusal: ctx === undefined ? undefined : options.mapRefusal,
 				ctx,
-				options.statusExtension,
-			);
+				statusExtension: options.statusExtension,
+			});
 			if (next !== chunk) setChunk(next);
 		},
 	});

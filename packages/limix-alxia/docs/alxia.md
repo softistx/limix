@@ -382,7 +382,7 @@ app.use(limixGuard({
 
 ```ts
 interface Refusal { readonly code: string; readonly status: number; readonly params: Readonly<Record<string, unknown>> }
-interface RefusalAnswer { code?: string; status?: ErrorStatus; detail?: string } // ErrorStatus: alxia's 4xx and 5xx
+interface RefusalAnswer { code?: string; status?: ErrorStatus; detail?: string; params?: Record<string, unknown> | null } // ErrorStatus: alxia's 4xx and 5xx
 ```
 
 For a GraphQL field the form is `(refusal, at, ctx)`, given to
@@ -390,7 +390,9 @@ For a GraphQL field the form is `(refusal, at, ctx)`, given to
 
 `import type { ErrorStatus } from '@softistx/limix-alxia'` types a `mapRefusal` answer's `status` (alxia's 4xx and 5xx statuses).
 
-`detail` is the problem's `detail`, or the JSON body's `message`. Returning a
+`detail` is the problem's `detail`, or the JSON body's `message`. `params`
+replaces the refusal's (an object), and `null` leaves `params` off the answer,
+so a condition's name stays server side. Returning a
 `Response` replaces the answer entirely. `status` is typed as alxia's error
 statuses (a `302` is a compile error); a value outside 400 to 599 that gets
 past the types still throws a `TypeError` when the request is answered.

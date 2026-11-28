@@ -177,4 +177,40 @@ describe('refusalError', () => {
 		expect(maybe(undefined).extensions['http']).toBeUndefined();
 		expect(maybe(true).extensions['http']).toEqual({ status: 403 });
 	});
+
+	test('mapRefusal params: null drops the refusal params, an object replaces them', () => {
+		const condition = new LimixRefusal('auth.errors.forbidden', 403, {
+			condition: 'isOwner',
+		});
+		expect(
+			refusalError(condition, { mapRefusal: () => ({ params: null }), ctx: {} })
+				.extensions,
+		).toEqual({ code: 'auth.errors.forbidden', status: 403 });
+		expect(
+			refusalError(condition, { mapRefusal: () => ({ params: {} }), ctx: {} })
+				.extensions['params'],
+		).toEqual({});
+		expect(
+			refusalError(condition, {
+				mapRefusal: () => ({ params: { reason: 'mine' } }),
+				ctx: {},
+			}).extensions['params'],
+		).toEqual({ reason: 'mine' });
+		expect(
+			refusalError(condition, { mapRefusal: () => ({ code: 'x' }), ctx: {} })
+				.extensions['params'],
+		).toEqual({ condition: 'isOwner' });
+	});
+
+	test('a mapped status outside 400 to 599 throws a TypeError naming mapRefusal', () => {
+		for (const status of [200, 399, 600, 403.5, Number.NaN]) {
+			expect(() =>
+				refusalError(forbidden, { mapRefusal: () => ({ status }), ctx: {} }),
+			).toThrow(/mapRefusal.*400 to 599/);
+		}
+		expect(
+			refusalError(forbidden, { mapRefusal: () => ({ status: 599 }), ctx: {} })
+				.extensions['status'],
+		).toBe(599);
+	});
 });

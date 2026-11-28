@@ -60,7 +60,12 @@ export function answer<Ctx extends object>(
 	if (mapped instanceof Response) return mapped;
 	const code = mapped?.code ?? refusal.code;
 	const status = checkedStatus(mapped?.status ?? refusal.status);
-	const params = Object.keys(refusal.params).length > 0 ? refusal.params : null;
+	const params =
+		mapped?.params === undefined
+			? Object.keys(refusal.params).length > 0
+				? refusal.params
+				: null
+			: mapped.params;
 	const init = status === 503 ? { headers: { 'retry-after': '5' } } : undefined;
 	if (errorFormat(ctx) === 'problem') {
 		return problem(
