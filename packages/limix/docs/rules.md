@@ -374,8 +374,9 @@ Per-object checks, answered later through a relations port. The value is a list
 of rungs, checked in order; the first that fails denies. Each rung has:
 
 - `require`: alternatives of terms, same nesting as `roles`. A term is
-  `{ relation, type, from }`: the caller must hold `relation` on an object of
-  `type`, whose id is read from `from`.
+  `{ relation, type, from }` or `{ relation, type, const }`: the caller must
+  hold `relation` on an object of `type`, whose id is read from `from` or, for
+  a singleton, named by `const`.
 - `onDeny`: `NOT_FOUND` (the default) or `FORBIDDEN`.
 - `code`: the refusal's code, in place of the default one of the answer
   (`auth.errors.not-found`, `auth.errors.forbidden`). Put a custom code under
@@ -416,6 +417,42 @@ relations:
 
 A stranger gets 404 on the first rung, a viewer who tries to write gets 403 on
 the second.
+
+#### A singleton object: `const`
+
+A model with one object every role hangs off (a single `platform:main`) has no
+request value that holds its id. A term names it with `const`, a literal
+non-blank string, in place of `from`:
+
+```yaml
+/platform/settings:
+  PUT:
+    relations:
+      - require: [[{ relation: edit, type: platform, const: main }]]
+        onDeny: FORBIDDEN
+```
+
+```ts
+{
+  relations: [
+    {
+      require: [[{ relation: 'edit', type: 'platform', const: 'main' }]],
+      onDeny: 'FORBIDDEN',
+    },
+  ],
+}
+```
+
+- The checker receives `{ type: 'platform', id: 'main' }`; the request never
+  changes it. The route needs no `:id`, and the same term works on GraphQL.
+- `const` and `from` are exclusive: a term names its object id or reads it
+  from the request. Both, an empty, blank or non-string `const` is refused when
+  the rules are parsed and again when the policy is compiled.
+- The check does not look at the request at all. Anyone who holds the relation
+  on the singleton passes for every object the route serves, so use it for
+  rules about the singleton itself (platform settings), not to guard a record
+  a request picks.
+- `explain` labels the term `edit on platform "main" (const)`.
 
 ### `when`
 

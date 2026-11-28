@@ -150,6 +150,41 @@ describe('parseRules', () => {
 			expect(issues.every((i) => /never enforced/.test(i.message))).toBe(true);
 		});
 
+		it('const beside from on a relation term', () => {
+			const term = {
+				relation: 'edit',
+				type: 'platform',
+				const: 'main',
+				from: 'param.id',
+			};
+			const issues = issuesOf({
+				...base,
+				rest: { '/a': { GET: { relations: [{ require: [[term]] }] } } },
+			});
+			expect(issues.map((i) => [i.path, i.message])).toEqual([
+				[
+					"rest['/a'].GET.relations[0].require[0][0].const",
+					'`const` and `from` are exclusive: a term names its object id or reads it from the request',
+				],
+			]);
+		});
+
+		it('an empty or blank const on a relation term', () => {
+			for (const value of ['', '  ']) {
+				const term = { relation: 'edit', type: 'platform', const: value };
+				const issues = issuesOf({
+					...base,
+					rest: { '/a': { GET: { relations: [{ require: [[term]] }] } } },
+				});
+				expect(issues.map((i) => [i.path, i.message])).toEqual([
+					[
+						"rest['/a'].GET.relations[0].require[0][0].const",
+						'`const` must be a non-empty string',
+					],
+				]);
+			}
+		});
+
 		it('namespace and id on a relation term', () => {
 			const term = { relation: 'view', namespace: 'doc', id: 'param.id' };
 			const issues = issuesOf({

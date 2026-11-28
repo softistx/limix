@@ -81,6 +81,26 @@ In a relation term, `namespace` is now `type`. Rename it.
 
 In a relation term, `id` (where the object id is read from) is now `from`.
 
+## `const` and `from` are exclusive: a term names its object id or reads it from the request
+
+A relation term gave both `const` (a literal object id) and `from` (a place in
+the request). Neither may silently win, so the rules are refused, at parse and
+at `compilePolicy`. Keep the one you mean:
+
+```yaml
+# a singleton object
+- require: [[{ relation: edit, type: platform, const: main }]]
+# an object the request names
+- require: [[{ relation: edit, type: document, from: param.id }]]
+```
+
+## `const` must be a non-empty string
+
+A relation term's `const` is the literal object id, so it is a non-empty
+string. An empty one, a number or a list is refused at parse and at
+`compilePolicy`. At run time a policy built by hand with one never falls back
+to the request: the term fails and the rung denies without asking the checker.
+
 ## `from` must be "param.<name>", "query.<name>" or "json.<path>"
 
 A REST relation term reads its id from the request: `param.`, `query.` or

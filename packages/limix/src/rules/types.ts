@@ -7,13 +7,25 @@
 /** Disjunctive normal form: the outer list is OR, each inner list is AND. */
 type Alternatives = string[][];
 
-/** One relation term: the caller must hold `relation` on an object of `type`. */
+/**
+ * One relation term: the caller must hold `relation` on an object of `type`.
+ * The object id is read from the request (`from`) or named (`const`), never both.
+ */
 export type RelationTerm = {
 	relation: string;
 	type: string;
-	/** Where the object id is read from; `param.id` on REST, `args.id` on GraphQL by default. */
-	from?: string | undefined;
-};
+} & (
+	| {
+			/** Where the object id is read from; `param.id` on REST, `args.id` on GraphQL by default. */
+			from?: string | undefined;
+			const?: never;
+	  }
+	| {
+			/** A fixed object id, for a singleton object. */
+			const: string;
+			from?: never;
+	  }
+);
 
 /** One rung of the relations ladder. */
 export type RelationRung = {

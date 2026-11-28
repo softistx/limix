@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import {
+	CONST_AND_FROM_HINT,
+	CONST_EMPTY_HINT,
 	RELATION_RUNG_HINTS,
 	RELATION_TERM_HINTS,
 	ROLE_DOMAIN_HINT,
 	strict,
 } from './hints';
+import type { RelationTerm } from './types';
 
 /**
  * A list of alternatives in disjunctive normal form: the OUTER list is OR, each
@@ -53,8 +56,8 @@ export const DEFAULT_FROM = {
 /** How a failed relations rung is answered when it names no `onDeny`. */
 export const DEFAULT_ON_DENY = 'NOT_FOUND' as const;
 
-/** One relation term: the caller must hold `relation` on an object of `type`. */
-function relationTerm(
+/** The keys of a relation term, before the exclusion of `const` and `from` is checked. */
+export function relationTermObject(
 	idPattern: RegExp,
 	idHelp: string,
 	idExamples: string[],
@@ -80,9 +83,36 @@ function relationTerm(
 						`Defaults to "${defaultFrom}".`,
 				)
 				.meta({ examples: idExamples }),
+			const: z
+				.string()
+				.regex(/\S/, { message: CONST_EMPTY_HINT })
+				.optional()
+				.describe(
+					'A fixed object id, for a singleton object (one platform object). ' +
+						'Exclusive with `from`: a term names its object id or reads it from ' +
+						'the request. The request never changes it.',
+				)
+				.meta({ examples: ['main'] }),
 		},
 		RELATION_TERM_HINTS,
 	);
+}
+
+/** One relation term: the caller must hold `relation` on an object of `type`. */
+function relationTerm(
+	idPattern: RegExp,
+	idHelp: string,
+	idExamples: string[],
+	defaultFrom: string,
+): z.ZodType<RelationTerm> {
+	const term = relationTermObject(idPattern, idHelp, idExamples, defaultFrom)
+		.refine((term) => term.const === undefined || term.from === undefined, {
+			message: CONST_AND_FROM_HINT,
+			path: ['const'],
+		})
+		.meta({ not: { required: ['const', 'from'] } });
+	// zod infers both keys optional; the refine makes them exclusive, as the type says.
+	return term as unknown as z.ZodType<RelationTerm>;
 }
 
 /** One rung of the relations ladder, built per transport: only the `from` grammar differs. */

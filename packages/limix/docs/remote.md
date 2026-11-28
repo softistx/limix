@@ -223,6 +223,10 @@ The `ver` floor comes only from live-verified tokens and survives a withdrawal,
 so after a copy expires an older, still-unexpired token is refused as
 `STALE_VERSION`.
 
+A client of an older version refuses a token whose rules use a key it does not
+know, such as a relation term's `const` (an unknown key), and keeps the copy it
+holds: it fails closed. Upgrade the clients before publishing such a token.
+
 ### A custom store
 
 A `PolicyStore` has `read()`, which gives back what was written or `null`, and

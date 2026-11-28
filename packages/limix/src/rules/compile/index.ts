@@ -4,6 +4,7 @@ import type { Rules } from '../schema';
 import {
 	checkContradictions,
 	checkParams,
+	checkTerms,
 	resolveConditions,
 	usesRelations,
 } from './check';
@@ -86,6 +87,7 @@ function compileRest(
 		const where = formatPath(entry.where);
 		const { rule } = entry;
 		checkContradictions(rule, where, issues);
+		checkTerms(rule, where, issues);
 		checkParams(rule, where, matcher.names, issues);
 		routes.push({
 			pattern,
@@ -150,6 +152,7 @@ function compileGraphql(
 	for (const entry of graphqlEntries(rules, issues)) {
 		const where = formatPath(entry.where);
 		checkContradictions(entry.rule, where, issues);
+		checkTerms(entry.rule, where, issues);
 		types.get(entry.type)?.set(entry.field, {
 			where,
 			wildcard: entry.field === '*',
