@@ -48,6 +48,39 @@ evaluators never read a header or a token.
 
 An anonymous caller is `{ authenticated: false }`.
 
+The `claims` input of `evaluateRest`, `evaluateField` and `explain` is a
+`ClaimsInput`: either the `Claims` object or a function returning it (sync or
+async). A function is called at
+most once per evaluation, and only when the matched rule needs the caller: it
+is not called for a rule that is `public` and nothing else, nor for an
+unmatched route or root field under `unmatched: allow`. Under `unmatched: deny`
+it is called once, to pick 401 or 403. Every other rule reads it once, however
+many rule sets a HEAD request faces. A function that resolves to anything but
+an object throws a `TypeError` (never an allow); an error it throws propagates.
+
+```ts
+import { compilePolicy, definePolicy, evaluateRest } from '@softistx/limix'
+
+const policy = compilePolicy(definePolicy({
+  limix: 1,
+  global: { unmatched: 'deny' },
+  rest: { '/documents/:id': { GET: { authenticated: true } } },
+}))
+
+await evaluateRest(policy, {
+  method: 'GET',
+  route: '/documents/:id',
+  // read once, and not at all for a `public` rule
+  claims: async () => ({ authenticated: true, subject: { type: 'user', id: 'u1' } }),
+})
+```
+
+The memo lives for one evaluation, never longer: the next call reads again.
+
+Behaviour change: a tenant check inside `claims` no longer guards public routes,
+since `claims` does not run there; see
+[Claims and tenants](https://github.com/softistx/limix/blob/develop/packages/limix-alxia/docs/alxia.md#claims-and-tenants).
+
 `holdsPermission(claims)` returns the same permission test as a synchronous
 function, for an integration that has to answer "can this caller?" outside an
 evaluation (an agent view that hides what the caller may not use, for example):
@@ -80,7 +113,7 @@ A `LimixRefusal` is a neutral object, with no HTTP framework in it:
 | `code` | `status` | When |
 | --- | --- | --- |
 | `auth.errors.unauthenticated` | 401 | The rule is not `public` and the caller is not signed in; or an unnamed route under `unmatched: deny` for an anonymous caller |
-| `auth.errors.forbidden` | 403 | `roles`, `permissions` or `when` failed; an unnamed route under `unmatched: deny` for a signed-in caller; a `FORBIDDEN` rung; a signed-in caller with no valid `subject` (`{ type, id }`, non-empty strings) on a rule with relations (`params.reason: 'no-subject'`) |
+| `auth.errors.forbidden` | 403 | `roles`, `permissions` or `when` failed (a failing `when` condition names itself in `params.condition`, and answers its own `code` instead when it registered one: see [`when`](rules.md#when)); an unnamed route under `unmatched: deny` for a signed-in caller; a `FORBIDDEN` rung; a signed-in caller with no valid `subject` (`{ type, id }`, non-empty strings) on a rule with relations (`params.reason: 'no-subject'`) |
 | `auth.errors.not-found` | 404 | A relation rung failed and answers `NOT_FOUND` (the default) |
 | `limix.errors.unavailable` | 503 | The source holds no policy, or the rule declares relations and no `RelationChecker` was given. `params.reason` is `no-policy` or `no-relation-checker` |
 
@@ -127,7 +160,8 @@ Each matched rule is checked cheapest first, and the first failure answers:
    that is not a list holds nothing), in that
    list too.
 4. **`when`** (403): every named condition must hold. A predicate that throws,
-   or answers anything but `true`, denies.
+   or answers anything but `true`, denies. The `when` step's term for a failing
+   condition carries its registered `code` (`TermStep.code`) when it has one.
 5. **`relations`** (404 or 403, as each rung says), one rung after the other.
    See [Relations](relations.md). Only this stage leaves the process, so it
    runs last.
@@ -138,7 +172,7 @@ Each matched rule is checked cheapest first, and the first failure answers:
 evaluateRest(policy, {
   method: 'PUT',
   route: '/documents/:id',          // or path: '/api/documents/42'
-  claims,
+  claims,                           // or a function, read only when the rule needs the caller
   request: { params: { id: '42' }, query: {}, json: body },
   relations,                        // only for rules that declare `relations`
   info,                             // handed to `when` conditions
@@ -176,7 +210,7 @@ Conditions receive `{ claims, request: { params, query, json }, info }`.
 evaluateField(policy, {
   type: 'Mutation',
   field: 'updateNote',
-  claims,
+  claims,                           // or a function, read only when the rule needs the caller
   args: { id: 'n1' },
   source,                           // the parent value, for `source.` paths
   info,                             // handed to `when` conditions

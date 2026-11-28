@@ -81,6 +81,26 @@ In a relation term, `namespace` is now `type`. Rename it.
 
 In a relation term, `id` (where the object id is read from) is now `from`.
 
+## `const` and `from` are exclusive: a term names its object id or reads it from the request
+
+A relation term gave both `const` (a literal object id) and `from` (a place in
+the request). Neither may silently win, so the rules are refused, at parse and
+at `compilePolicy`. Keep the one you mean:
+
+```yaml
+# a singleton object
+- require: [[{ relation: edit, type: platform, const: main }]]
+# an object the request names
+- require: [[{ relation: edit, type: document, from: param.id }]]
+```
+
+## `const` must be a non-blank string
+
+A relation term's `const` is the literal object id, so it is a non-blank
+string. An empty or blank one, a number or a list is refused at parse and at
+`compilePolicy`. At run time a policy built by hand with one never falls back
+to the request: the term fails and the rung denies without asking the checker.
+
 ## `from` must be "param.<name>", "query.<name>" or "json.<path>"
 
 A REST relation term reads its id from the request: `param.`, `query.` or
@@ -510,6 +530,35 @@ the route and `global.unmatched` is `deny`. Run `explain` with the same input:
 the step with `passed: false` is the one. A `when` predicate that throws also
 lands here; its message is in the step's `note`.
 
+## auth.errors.forbidden, params.condition
+
+A `when` condition failed, and the refusal names it: `params.condition` is the
+name registered in `conditions`. The step with `passed: false` in `explain`
+shows the same name. If the condition registered a `code`, the refusal carries
+that code instead of `auth.errors.forbidden`, still with status 403 and the same
+`params.condition`. A condition that throws lands here too; its message is in
+the step's `note`.
+
+## a condition is a function or `{ check, code? }`
+
+`compilePolicy` throws a `RulesError` with the path `conditions.<name>`: the
+registered entry is not a function, nor an object with a function `check` and,
+when present, a non-blank string `code`. For an object entry the message ends
+with the field at fault (`check` must be a function, or `code` must be a
+non-blank string); an entry that is not an object gets the bare message. Every
+entry is checked, including one no rule names; an entry set to `undefined` is
+skipped, as if absent. A method `check` is called on its entry, so `this`
+works; a getter that throws while the entry is read is a `TypeError` naming the
+condition. Fix the registration:
+
+```ts
+compilePolicy(rules, {
+  conditions: {
+    emailProved: { check: ({ claims }) => claims['emailVerified'] === true, code: 'auth.errors.email-unverified' },
+  },
+})
+```
+
 ## auth.errors.forbidden, params.reason: no-subject
 
 The rule declares `relations` and the caller is signed in
@@ -576,6 +625,23 @@ caller, or the verified claims.
 
 ```ts
 await evaluateRest(policy, { method: 'GET', route: '/things', claims: {} })
+```
+
+## evaluateRest, evaluateField: the claims function must return a claims object
+
+`claims` was a function (a `ClaimsInput` takes one, sync or async) and it
+resolved to `null`, `undefined`, a number or anything else that is not an
+object. The evaluator throws a `TypeError` rather than guess: a caller whose
+claims did not resolve is never allowed, and never read as anonymous. The
+function runs only when the matched rule needs the caller, so the error appears
+on the first non-public route, not on a public one.
+
+```ts
+await evaluateRest(policy, {
+  method: 'GET',
+  route: '/things',
+  claims: async () => (await session(request)) ?? { authenticated: false },
+})
 ```
 
 ## evaluateField: pass the `claims`

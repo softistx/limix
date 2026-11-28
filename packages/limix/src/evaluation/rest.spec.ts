@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { anonymous, policyOf, user } from './evaluation.fixtures';
+import type { ConditionEntry } from '../rules';
+import {
+	anonymous,
+	countingClaims,
+	forbiddenClaims,
+	policyOf,
+	user,
+} from './evaluation.fixtures';
 import { type Decision, isLimixRefusal } from './refusal';
 import { evaluateRest } from './rest';
 
@@ -178,6 +185,99 @@ describe('when', () => {
 	});
 });
 
+describe('when: a refusal code per condition', () => {
+	const get = (conditions: Record<string, ConditionEntry>) =>
+		evaluateRest(
+			policyOf(
+				{
+					global: { unmatched: 'deny' },
+					rest: { '/a': { GET: { when: ['gate'] } } },
+				},
+				conditions,
+			),
+			{ method: 'GET', path: '/a', claims: user() },
+		);
+
+	it('answers 403 with the condition code and its name in params', async () => {
+		const refusal = refusalOf(
+			await get({
+				gate: { check: () => false, code: 'auth.errors.email-unverified' },
+			}),
+		);
+		expect(refusal.status).toBe(403);
+		expect(refusal.code).toBe('auth.errors.email-unverified');
+		expect(refusal.params).toEqual({ condition: 'gate' });
+	});
+
+	it('answers auth.errors.forbidden with the name for an uncoded condition', async () => {
+		for (const gate of [() => false, { check: () => false }]) {
+			const refusal = refusalOf(await get({ gate }));
+			expect(refusal.status).toBe(403);
+			expect(refusal.code).toBe('auth.errors.forbidden');
+			expect(refusal.params).toEqual({ condition: 'gate' });
+		}
+	});
+
+	it('gives a throwing coded condition its code, still 403', async () => {
+		const refusal = refusalOf(
+			await get({
+				gate: {
+					check: () => {
+						throw new Error('boom');
+					},
+					code: 'auth.errors.email-unverified',
+				},
+			}),
+		);
+		expect(refusal.status).toBe(403);
+		expect(refusal.code).toBe('auth.errors.email-unverified');
+	});
+
+	it('still refuses a check that answers something but true', async () => {
+		const refusal = refusalOf(
+			await get({
+				gate: { check: (() => 'yes') as never, code: 'auth.errors.x' },
+			}),
+		);
+		expect(refusal.status).toBe(403);
+		expect(refusal.code).toBe('auth.errors.x');
+	});
+
+	it('allows when a coded condition passes: a code never changes the decision', async () => {
+		expect(
+			(await get({ gate: { check: () => true, code: 'auth.errors.x' } })).allow,
+		).toBe(true);
+		expect((await get({ gate: { check: async () => true } })).allow).toBe(true);
+	});
+
+	it('denies, never allows, when a hand-built entry has no function to call', async () => {
+		const policy = policyOf(
+			{
+				global: { unmatched: 'deny' },
+				rest: { '/a': { GET: { when: ['gate'] } } },
+			},
+			{ gate: () => true },
+		);
+		const route = policy.restRoutes[0];
+		if (!route) throw new Error('no route');
+		const forged = {
+			...policy,
+			restRoutesByMethod: new Map([
+				[
+					'GET',
+					[{ ...route, conditions: [{ name: 'gate', check: 1 as never }] }],
+				],
+			]),
+		};
+		const decision = await evaluateRest(forged, {
+			method: 'GET',
+			path: '/a',
+			claims: user(),
+		});
+		expect(decision.allow).toBe(false);
+	});
+});
+
 describe('a matched route and the path', () => {
 	it('takes an already-matched route pattern, and its params from the request', async () => {
 		const decision = await evaluateRest(policy, {
@@ -320,5 +420,77 @@ describe('HEAD', () => {
 			claims: user({ roles: ['admin'] }),
 		});
 		expect(allowed.allow).toBe(true);
+	});
+});
+
+describe('claims as a function', () => {
+	const lazy = policyOf({
+		global: { unmatched: 'deny' },
+		rest: {
+			'/open': { GET: { public: true } },
+			'/me': { GET: { authenticated: true } },
+			'/both': { GET: { roles: [['admin']] }, '*': { authenticated: true } },
+		},
+	});
+	const reach = (
+		path: string,
+		claims: () => Promise<ReturnType<typeof user>> | ReturnType<typeof user>,
+		method = 'GET',
+		policy = lazy,
+	) => evaluateRest(policy, { method, path, claims });
+
+	it('never calls it for a public rule', async () => {
+		const probe = forbiddenClaims();
+		expect((await reach('/open', probe.claims)).allow).toBe(true);
+		expect(probe.reads).toBe(0);
+	});
+
+	it('calls it once for a rule that needs the caller', async () => {
+		const probe = countingClaims();
+		expect((await reach('/me', probe.claims)).allow).toBe(true);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('refuses an anonymous caller read through the function', async () => {
+		const probe = countingClaims(() => anonymous);
+		expect(refusalOf(await reach('/me', probe.claims)).status).toBe(401);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('reads once when a HEAD request faces a GET rule and a `*` rule', async () => {
+		const probe = countingClaims(() => user({ roles: ['admin'] }));
+		expect((await reach('/both', probe.claims, 'HEAD')).allow).toBe(true);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('never reads it under `unmatched: allow`', async () => {
+		const probe = forbiddenClaims();
+		const open = policyOf({ global: { unmatched: 'allow' } });
+		expect((await reach('/x', probe.claims, 'GET', open)).allow).toBe(true);
+		expect(probe.reads).toBe(0);
+	});
+
+	it('reads it once under `unmatched: deny`, to pick 401 or 403', async () => {
+		const probe = countingClaims(() => anonymous);
+		expect(refusalOf(await reach('/nothing', probe.claims)).status).toBe(401);
+		expect(probe.reads).toBe(1);
+		const signed = countingClaims();
+		expect(refusalOf(await reach('/nothing', signed.claims)).status).toBe(403);
+		expect(signed.reads).toBe(1);
+	});
+
+	it('reads once per evaluation, never across two', async () => {
+		const first = countingClaims(() => anonymous);
+		const second = countingClaims(() => user());
+		expect((await reach('/me', first.claims)).allow).toBe(false);
+		expect((await reach('/me', second.claims)).allow).toBe(true);
+		expect([first.reads, second.reads]).toEqual([1, 1]);
+	});
+
+	it('propagates an error the function throws', async () => {
+		const probe = forbiddenClaims();
+		await expect(reach('/me', probe.claims)).rejects.toThrow(
+			'the claims must not be read',
+		);
 	});
 });

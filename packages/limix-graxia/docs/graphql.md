@@ -49,8 +49,9 @@ interface LimixGraxiaOptions<Ctx extends object = Empty> {
   policy: CompiledPolicy | PolicySource
   claims: (ctx: Ctx) => Claims | Promise<Claims>
   relations?: RelationChecker | ((ctx: Ctx) => RelationChecker)
-  mapRefusal?: MapRefusal  // (refusal: Refusal, at: RefusalAt) => RefusalAnswer | undefined
+  mapRefusal?: MapRefusal<Ctx>  // (refusal: Refusal, at: RefusalAt, ctx: Ctx) => RefusalAnswer | undefined
   nonNull?: 'refuse' | 'allow'
+  statusExtension?: boolean
   onUnavailable?: () => void
 }
 ```
@@ -60,15 +61,21 @@ A bare `LimixGraxiaOptions` means a context that reads nothing.
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `policy` | `CompiledPolicy \| PolicySource` | required | The rules. A compiled policy is fixed and checked against the schema at setup; a [source](https://github.com/softistx/limix/blob/develop/packages/limix/docs/remote.md) (`mutableSource`, the remote client) is read on every call, may hold none, and has each policy it holds checked against the schema once (see [a policy that does not fit](#a-policy-that-does-not-fit-the-schema)) |
-| `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling. Read once per operation with the plugin, once per governed field without it (see [claims](#claims-through-the-graxia-context-option)); must return an object |
+| `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling. Read once per operation with the plugin, once per governed field without it, and only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`; see [claims](#claims-through-the-graxia-context-option)); must return an object |
 | `relations` | `RelationChecker \| (ctx) => RelationChecker` | none | Answers the rules' relation checks, for instance `janusRelations()` of `@softistx/limix-janus`. A function of the context is called once per operation with the plugin, once per governed field without it. A static policy whose rules use relations throws at setup without it |
-| `mapRefusal` | `(refusal, at) => { code?, message?, status? } \| undefined` | none | Rewords a refusal's code, message or status. Return `undefined` to keep it |
+| `mapRefusal` | `(refusal, at, ctx) => { code?, message?, status?, params? } \| undefined` | none | Rewords a refusal's code, message, status or params; `ctx` is the context of the operation the refusal belongs to. Return `undefined` to keep it |
 | `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | What a static policy does with a named non-null field, see [the non-null rule](#the-non-null-rule) |
+| `statusExtension` | `boolean` | `true` | `false` leaves `extensions.status` off every refusal, for an API whose clients expect only the other extensions; see [Refusals and their extensions](#refusals-and-their-extensions). Anything but a boolean throws at setup |
+| `fits` | `(policy: CompiledPolicy) => boolean` | none | An extra check on each policy a source holds, beyond the schema check: one it rejects answers 503 `policy-mismatch`. Judged once per held policy; for a source only, a static policy is yours to check. Anything but a function throws at setup |
 | `onUnavailable` | `() => void` | none | Called once each time a policy source stops holding a policy |
 
 ## Claims through the graxia `context` option
 
-`claims` receives the object your graxia `context` option returned. With the
+`claims` receives the object your graxia `context` option returned. It is
+called only when the matched rule needs the caller: a `public` field never
+runs it, so a public field answers even when `claims` would throw. A tenant
+check that must hold on public fields too belongs in your graxia context
+factory or an HTTP middleware before the schema, not in `claims`. With the
 plugin, it is read once per operation and shared by every field of it: the
 plugin exposes the answer as `ctx.limix.claims()`. `relations`, when it is a
 function of the context, is called once per operation the same way.
@@ -77,8 +84,8 @@ Without the plugin (a raw graphql-js host: `guardSchema` and `execute()`),
 nothing is remembered: `guardSchema` calls `claims(ctx)` and `relations(ctx)`
 for every governed field it resolves, so a host that reuses one context object
 for several callers always sees the caller of the moment, at the price of one
-claims read per governed field. Only the context the plugin made is trusted: a
-`ctx.limix` of your own is ignored.
+claims read per governed non-public field. Only the context the plugin made is
+trusted: a `ctx.limix` of your own is ignored.
 
 `claims` is typed against your host context: the plugin carries the type of
 its `ctx` parameter, so `createGraxia` refuses, at compile time, a `context`
@@ -168,10 +175,21 @@ A refused field throws a `GraphQLError` whose message is the refusal's code.
 
 | Extension | When | Value |
 | --- | --- | --- |
-| `code` | always | `auth.errors.unauthenticated` (401), `auth.errors.forbidden` (403), `auth.errors.not-found` (404), a rule's own `auth.errors.*` code, or `limix.errors.unavailable` (503) |
-| `status` | always | The refusal's HTTP status |
-| `params` | when there are some | For instance `{ reason: 'no-policy' }` on a 503 |
+| `code` | always | `auth.errors.unauthenticated` (401), `auth.errors.forbidden` (403), `auth.errors.not-found` (404), a rule's own `auth.errors.*` code (a relation rung's, or a `when` condition's registered `code`), or `limix.errors.unavailable` (503) |
+| `status` | unless `statusExtension: false` | The refusal's HTTP status |
+| `params` | when there are some | For instance `{ reason: 'no-policy' }` on a 503, or `{ condition: 'emailProved' }` on a 403 from a failing `when` condition (the name reaches the client) |
 | `http` | only for a refused top-level field of the operation | `{ status }`, and `headers: { 'retry-after': '5' }` on a 503. graxia answers that HTTP status |
+
+Pass `statusExtension: false` to leave `status` off every refusal, those a
+resolver threw included. `code`, `params` and `http` stay, so a refused
+top-level field still answers its HTTP status (the `status` of `http` is
+unchanged, as is a `mapRefusal`'s):
+
+```ts
+guardSchema(schema, { ...options, statusExtension: false })
+// plugins: [limixGraxia({ ...options, statusExtension: false })]  (the same options)
+// { "extensions": { "code": "auth.errors.forbidden" } }, still HTTP 403 at the top level
+```
 
 A refusal on a nested field carries no `http`: the response stays a `200` with
 partial data and the error at its path. "Nested" is decided per call, by where
@@ -198,17 +216,71 @@ const hide: MapRefusal = (refusal) =>
     : undefined
 ```
 
+`mapRefusal` sees the same `params`, so it can word a refusal by the condition
+that caused it:
+
+```ts
+import type { MapRefusal } from '@softistx/limix-graxia'
+
+const byCondition: MapRefusal = (refusal) =>
+  refusal.params['condition'] === 'emailProved'
+    ? { message: 'Verify your email first' }
+    : undefined
+```
+
+A `params` in the answer replaces the refusal's (an object, `{}` included), and
+`params: null` leaves `extensions.params` off, so a client never sees a
+condition's name:
+
+```ts
+const hideCondition: MapRefusal = (refusal) =>
+  refusal.params['condition'] === undefined ? undefined : { params: null }
+```
+
+A `status` outside 400 to 599 (or not an integer) is a mistake of the host:
+`mapRefusal` then throws a `TypeError`.
+
+`mapRefusal` also gets the context of the operation as its third argument, so
+a refusal can be worded for the caller, in their language for instance. It is
+always the context of the operation the refusal belongs to: two operations in
+flight, or two subscriptions on one socket, each see their own. A function of
+two arguments keeps working.
+
+```ts
+import type { MapRefusal } from '@softistx/limix-graxia'
+
+interface Host { request: Request }
+
+const wording: Record<string, Record<string, string>> = {
+  fr: { 'auth.errors.forbidden': 'Accès refusé' },
+  en: { 'auth.errors.forbidden': 'Access denied' },
+}
+
+// The language of the request the refusal belongs to.
+const byLanguage: MapRefusal<Host> = (refusal, _at, ctx) => {
+  const lang = ctx.request.headers.get('accept-language')?.slice(0, 2) ?? 'en'
+  const message = wording[lang]?.[refusal.code]
+  return message === undefined ? undefined : { message }
+}
+```
+
+A guarded field's refusal gets the resolver's context, with or without the
+plugin; a refusal a resolver threw is reworded only by the plugin, with the
+operation's context.
+
 ```ts
 interface RefusalAt { type: string; field: string; root?: boolean }
-interface RefusalAnswer { code?: string; message?: string; status?: number }
+interface RefusalAnswer { code?: string; message?: string; status?: number /* 400–599 */; params?: Record<string, unknown> | null }
 ```
 
 `at.type` is `''` for a refusal a resolver threw itself (below): a result's
 error carries the field and its path but not its parent type.
 
-`refusalError(refusal, { mapRefusal?, at?, topLevel? })` builds the same error;
+`refusalError<Ctx>(refusal, { mapRefusal?, ctx?, at?, topLevel?, statusExtension? })` builds the same error
+(`RefusalErrorOptions<Ctx>`: a `mapRefusal` comes with the `ctx` it gets, of the same type);
 `topLevel` says whether it sits at the top of the operation (it asks for the
-`http` status) and defaults to `at.root`. Use it when you call `evaluateField`
+`http` status) and defaults to `at.root`; `ctx` is handed to `mapRefusal` as its
+third argument. Use it when you call `evaluateField`
 yourself and want the same shape:
 
 ```ts
@@ -283,6 +355,13 @@ parent is what you want.
 guardSchema(schema, { ...options, nonNull: 'allow' })
 ```
 
+A `public: true` rule is exempt: a static public rule never refuses, so a
+public `health: String!` root field passes under `'refuse'` and the check keeps
+guarding every other non-null field. The exemption covers a rule that is
+`public` and nothing else; a hand-built rule with `roles`, `permissions`, `when`
+or `relations` beside `public` can still refuse and is checked, and a rule that
+only asks `authenticated` is not `public`, so it is checked too.
+
 A `Type.*` rule (the field `*` of a type, `'Note.*'` in `definePolicy`) covers every field of the type that has no rule of its own, so
 the same rule applies to every non-null field it covers: the message names the
 wildcard and each such field.
@@ -298,8 +377,10 @@ graphql:
 Note.*: covers Note.id, which is non-null, so a refusal would null its parent; make it nullable, or pass `nonNull: 'allow'`
 ```
 
-Make the field nullable, or pass `nonNull: 'allow'`. A field with a rule of its
-own is checked as a named field, not as part of the wildcard.
+Make the field nullable, or pass `nonNull: 'allow'`. A public wildcard covers its
+non-null fields without a message. A field with a rule of its own is checked as
+a named field, not as part of the wildcard, so a non-public rule of its own under
+a public wildcard is still refused.
 
 A policy source is not checked for non-null fields (it may hold nothing yet):
 to keep the check, run `guardSchema(schema, { ...options, policy: compiledFile })`
@@ -354,7 +435,7 @@ it found:
 - a rule on a type that is not an object type (an interface, union, input,
   scalar or enum);
 - a rule on a field the type does not have;
-- a named non-null field, or one a `Type.*` rule covers, unless `nonNull: 'allow'`;
+- a named non-null field, or one a `Type.*` rule covers, unless its rule is public or `nonNull: 'allow'`;
 - a Subscription rule with a relation that reads `source.`.
 
 `guardSchema` also throws when handed a schema it already produced, and, for a

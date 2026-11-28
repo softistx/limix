@@ -40,7 +40,7 @@ interface LimixAlxiaOptions<Ctx extends object = Empty> {
   claims: (ctx: Ctx) => Claims | Promise<Claims>
   relations?: RelationChecker | ((ctx: Ctx) => RelationChecker)
   app: RoutesOf // { routes, sockets? }: the app or group
-  mapRefusal?: (refusal: Refusal, ctx: Ctx) => RefusalAnswer | Response | undefined
+  mapRefusal?: (refusal: Refusal, ctx: Ctx) => RefusalAnswer | Response | undefined // REST: two arguments; limixGraphql's own takes (refusal, at, ctx)
   onUnavailable?: () => void
   onMismatch?: (problems: readonly string[]) => void
 }
@@ -50,10 +50,10 @@ function limixGuard<Ctx extends object = Empty>(options: LimixAlxiaOptions<Ctx>)
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `policy` | `CompiledPolicy \| PolicySource` | required | The rules. A source (`mutableSource`, the remote client) may hold none yet: every request is then refused 503 |
-| `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling, read once per request that reaches a route |
+| `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling, read once per request, only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`) |
 | `relations` | `RelationChecker \| (ctx) => RelationChecker` | none | The relations port; a function is called once per request, and only when the held rules use relations |
 | `app` | `{ routes, sockets? }` | required | The app (or group) the guard is used on, so its routes are checked against the rules |
-| `mapRefusal` | `(refusal, ctx) => RefusalAnswer \| Response \| undefined` | none | Rewords a refusal, or answers it yourself |
+| `mapRefusal` | `(refusal, ctx) => RefusalAnswer \| Response \| undefined` | none | Rewords a refusal, or answers it yourself. Two arguments here; the GraphQL one, on `limixGraphql`, takes `(refusal, at, ctx)` |
 | `onUnavailable` | `() => void` | none | Called once each time a source stops holding a fitting policy. With `limixGraphql` on the same options, REST and GraphQL report one outage once; each later outage is reported again, whichever side sees it |
 | `onMismatch` | `(problems: readonly string[]) => void` | `console.error` | Called once per policy that does not fit the app, with each cause; when absent, one `console.error` says it |
 
@@ -231,6 +231,28 @@ A refusal-shaped error thrown while the claims resolve (an error with a string
 a `TenancyError` from an unknown tenant) is answered as a refusal with its own
 code and status. Any other error propagates to alxia's error handling.
 
+`claims` is read only when the matched rule needs the caller: a `public` rule
+and a route under `unmatched: allow` never run it, so a refusal it would throw
+(an unknown tenant) is not raised there either. A tenant check that must hold
+on public routes too belongs in a middleware before the guard, not in `claims`:
+
+```ts
+// `knownTenant` and `claims` are yours; `tenancy` and `policy` as in the example below.
+const tenantCheck = defineMiddleware(async (ctx, next) => {
+  // Runs for every request, public routes included, before the guard.
+  if (!knownTenant(ctx.pathParams['tenant'])) {
+    return Response.json({ code: 'tenancy.errors.unknown-tenant' }, { status: 404 })
+  }
+  return next()
+})
+
+const app = alxia().use(tenancy).use(tenantCheck)
+app.use(limixGuard({ policy, app, claims })) // before the routes
+```
+
+The claims are now read after the request is parsed, so a 413 can come before a
+tenancy refusal.
+
 ```ts
 import { alxia, defineMiddleware } from '@softistx/alxia'
 import { compilePolicy, definePolicy } from '@softistx/limix'
@@ -315,7 +337,18 @@ The status is the rule's: 401 unauthenticated, 403 forbidden, 404 not found
 when a rung hides the resource. Codes sit under `auth.errors.`, the prefix
 `@softistx/alxia-access`'s `refusalOf` reads, so a host that maps refusals with
 it gets these as it gets its own. A rule whose relation rung sets a `code`
-outside `auth.errors.` is refused at setup (see the checks below).
+outside `auth.errors.` is refused at setup (see the checks below), and so is a
+`when` condition registered with such a `code`.
+
+A failing `when` condition answers 403 with the code it registered
+(`compilePolicy(rules, { conditions: { emailProved: { check, code } } })`), or
+`auth.errors.forbidden` without one, and `params: { condition: '<name>' }` either
+way. `params.condition` reaches the client in the body, so a condition's name is
+not a secret; `mapRefusal` can branch on it or drop it:
+
+```json
+{ "code": "auth.errors.email-unverified", "params": { "condition": "emailProved" } }
+```
 
 A 503 (no policy, a policy that does not fit) carries `retry-after: 5`:
 
@@ -349,12 +382,17 @@ app.use(limixGuard({
 
 ```ts
 interface Refusal { readonly code: string; readonly status: number; readonly params: Readonly<Record<string, unknown>> }
-interface RefusalAnswer { code?: string; status?: ErrorStatus; detail?: string } // ErrorStatus: alxia's 4xx and 5xx
+interface RefusalAnswer { code?: string; status?: ErrorStatus; detail?: string; params?: Record<string, unknown> | null } // ErrorStatus: alxia's 4xx and 5xx
 ```
+
+For a GraphQL field the form is `(refusal, at, ctx)`, given to
+[`limixGraphql`](#graphql), not here.
 
 `import type { ErrorStatus } from '@softistx/limix-alxia'` types a `mapRefusal` answer's `status` (alxia's 4xx and 5xx statuses).
 
-`detail` is the problem's `detail`, or the JSON body's `message`. Returning a
+`detail` is the problem's `detail`, or the JSON body's `message`. `params`
+replaces the refusal's (an object), and `null` leaves `params` off the answer,
+so a condition's name stays server side. Returning a
 `Response` replaces the answer entirely. `status` is typed as alxia's error
 statuses (a `302` is a compile error); a value outside 400 to 599 that gets
 past the types still throws a `TypeError` when the request is answered.
@@ -423,7 +461,7 @@ closed and reads the source once per request.
 | Situation | Answer |
 | --- | --- |
 | The source holds none | 503 `limix.errors.unavailable`, `params.reason: 'no-policy'`; claims not read |
-| The held policy does not fit the app's routes | 503, `params.reason: 'policy-mismatch'` |
+| The held policy does not fit the app's routes, or a rung or condition code is outside `auth.errors.` (GraphQL too) | 503, `params.reason: 'policy-mismatch'` |
 | A source's rules use relations and there is no `relations` | 503, `params.reason: 'no-relation-checker'` |
 
 `onUnavailable` runs once per outage and is re-armed when a fitting policy is
@@ -435,7 +473,7 @@ fitting one seen by the REST guard, ends it, so the next outage is reported
 again, with or without the REST guard. `policy-mismatch` is decided once per policy, on the first request
 (routes are declared after `use()`), and has these causes:
 
-- a relation rung's `code` outside `auth.errors.`;
+- a relation rung's `code`, or a `when` condition's registered `code`, outside `auth.errors.` (on `limixGraphql` too: its field guard answers `policy-mismatch` for it, and `onMismatch` hears it once per policy for the options `limixGuard` shares);
 - a REST rule that no route of the app takes (a typo, a removed route).
 
 The check also looks at every route and socket of `app`: one whose chain does
@@ -477,7 +515,7 @@ its routes are checked on the first request.
 ### `checkRoutes`
 
 The same checks, run on your terms, in a spec or at boot once the routes are
-declared. It returns the stale-rule and rung-code problems as
+declared. It returns the stale-rule, rung-code and condition-code problems as
 [`RouteIssue`](#routeissue)s, empty when the policy fits, and never throws.
 
 ```ts
@@ -504,7 +542,7 @@ function checkRoutes(policy: CompiledPolicy, app: RoutesOf): readonly RouteIssue
 What `checkRoutes` and `checkGuard` return, one per problem:
 
 ```ts
-type RouteIssueKind = 'rung-code' | 'unmatched-rule' | 'open-route' | 'separated-guards'
+type RouteIssueKind = 'rung-code' | 'condition-code' | 'unmatched-rule' | 'open-route' | 'separated-guards'
 
 interface RouteIssue {
   readonly kind: RouteIssueKind
@@ -517,11 +555,107 @@ interface RouteIssue {
 | `kind` | From | Meaning |
 | --- | --- | --- |
 | `rung-code` | `checkRoutes` | A relation rung's `code` is outside `auth.errors.` |
+| `condition-code` | `checkRoutes` | A `when` condition registered with a `code` outside `auth.errors.` (`compilePolicy({ conditions: { name: { check, code } } })`) |
 | `unmatched-rule` | `checkRoutes` | A REST rule no route of the app takes (a rule for method `*`, `* /admin/*`, is taken when a route of any method does) |
 | `open-route` | `checkGuard` | A route or socket that never runs the guard |
 | `separated-guards` | `checkGuard` | A hook stands between a group's guard and the app's |
 
 `path` is the rule key or route label, unlike `NeedsIssue.path` of limix-graxia, which is a place in the rules file. The list grows with new checks: switch on `kind` with a default branch.
+
+### Routes mounted conditionally
+
+A REST rule that no route of the app takes answers 503 `policy-mismatch` for
+every request: it is the guard's typo check, and it also fires for a route the
+app leaves out on purpose, such as one mounted only behind a feature flag or a
+deployment option. Do not keep a rule for a route that may be absent. Build the
+rules and mount the routes from the same flags, so a rule exists only where its
+route does:
+
+<!-- checked: conditional-routes.ts -->
+```ts
+import { alxia } from '@softistx/alxia';
+import {
+	compilePolicy,
+	definePolicy,
+	type RestRulesInput,
+} from '@softistx/limix';
+import { limixGuard } from '@softistx/limix-alxia';
+
+export interface Mounted {
+	oauth: boolean;
+	admin: boolean;
+}
+
+/** The REST rules of the routes `appFor` mounts for the same flags, and no others. */
+export function restRulesFor(mounted: Mounted): RestRulesInput {
+	return {
+		'/health': { GET: { public: true } },
+		...(mounted.oauth && { '/oauth/token': { POST: { public: true } } }),
+		...(mounted.admin && {
+			'/console/*path': { GET: { roles: [['admin']] } },
+		}),
+	};
+}
+
+export function appFor(mounted: Mounted) {
+	const app = alxia();
+	const policy = compilePolicy(
+		definePolicy({
+			limix: 1,
+			global: { unmatched: 'deny' },
+			rest: restRulesFor(mounted),
+		}),
+	);
+	// stand-in: read the roles from your verified token, never from a client header
+	app.use(
+		limixGuard({
+			policy,
+			claims: () => ({ authenticated: true, roles: ['admin'] }),
+			app,
+		}),
+	);
+	app.get('/health', ({ reply }) => reply(200, { ok: true }));
+	if (mounted.oauth) app.post('/oauth/token', ({ reply }) => reply(200, {}));
+	if (mounted.admin) app.get('/console/*', ({ reply }) => reply(200, {}));
+	return app;
+}
+```
+
+Keep `unmatched: 'deny'`: if the flags that build the rules and the flags that
+mount the routes ever drift, a mounted route with no rule falls to `unmatched`,
+which `deny` refuses and `allow` would leave open.
+
+Pin it in a spec (a sketch; adapt the imports) by running `checkRoutes` over every combination of the flags.
+Each one returns no issue, and `coverage` finds nothing uncovered:
+
+```ts
+import { expect, test } from 'bun:test'
+import { compilePolicy, definePolicy } from '@softistx/limix'
+import { coverage } from '@softistx/limix/coverage'
+import { alxiaOperations, checkRoutes } from '@softistx/limix-alxia'
+import { appFor, restRulesFor } from './conditional-routes'
+
+for (const oauth of [false, true]) {
+  for (const admin of [false, true]) {
+    test(`oauth ${oauth}, admin ${admin}`, () => {
+      const mounted = { oauth, admin }
+      const app = appFor(mounted)
+      const policy = compilePolicy(
+        definePolicy({
+          limix: 1,
+          global: { unmatched: 'deny' },
+          rest: restRulesFor(mounted),
+        }),
+      )
+      expect(checkRoutes(policy, app)).toEqual([])
+      expect(coverage(policy, alxiaOperations(app)).summary.uncovered).toBe(0)
+    })
+  }
+}
+```
+
+There is no way to tolerate a rule for a route that is not mounted: build the
+rules from the same flags as the routes.
 
 ## GraphQL
 
@@ -562,8 +696,9 @@ not a REST rule for `POST /graphql`. `limixGraphql` takes everything
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `limix` | `LimixAlxiaOptions` | required | The guard's options object, the same one |
-| `mapRefusal` | limix-graxia's `MapRefusal` | none | Rewords a refused field's GraphQL error; the guard's REST `mapRefusal` is not used here |
-| `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | A named field that is non-null would turn a refusal into a null parent; `'refuse'` rejects it at setup |
+| `mapRefusal` | limix-graxia's `MapRefusal<ServerContext<Ctx>>`, `(refusal, at, ctx) => RefusalAnswer \| undefined` | none | Rewords a refused field's GraphQL error; `at` is the field, `ctx` the context of the refusal's own operation. Three arguments, unlike the guard's REST `mapRefusal` `(refusal, ctx)`, which is not used here |
+| `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | A named field that is non-null would turn a refusal into a null parent; `'refuse'` rejects it at setup, except a field whose rule is `public` and nothing else (it never refuses) |
+| `statusExtension` | `boolean` | `true` | `false` leaves `extensions.status` off a refused field's error (`code`, `params` and a top-level field's HTTP status stay): `limixGraphql(app, { schema, limix, statusExtension: false })` |
 
 The extras are exported as `LimixGraphqlExtras<Ctx extends object = Empty>` from
 `@softistx/limix-alxia/graphql`; `limixGraphql`'s own options type (the extras
@@ -576,13 +711,57 @@ import type { LimixGraphqlExtras } from '@softistx/limix-alxia/graphql'
 const extras: LimixGraphqlExtras = { limix }
 ```
 
+### `mapRefusal` on a GraphQL field
+
+`mapRefusal` gets `(refusal, at, ctx)`. `ctx` is the context of the operation
+the refusal belongs to: a `ServerContext<Ctx>`, from `@softistx/alxia-graphql`,
+which is what the schema's resolvers receive. It holds the `request`, `url`,
+`ip`, `set`, `pathParams`, `connectionParams` (over a WebSocket), `signal`, and
+what the app's middlewares added. Two operations in flight, or two
+subscriptions on one socket, each get their own.
+
+```ts
+import { alxia } from '@softistx/alxia'
+import { limixGraphql } from '@softistx/limix-alxia/graphql'
+import { buildSchema } from 'graphql'
+import { compilePolicy, definePolicy } from '@softistx/limix'
+
+const policy = compilePolicy(definePolicy({
+  limix: 1,
+  global: { unmatched: 'deny' },
+  graphql: { Query: { me: { authenticated: true } } },
+}))
+const app = alxia()
+const limix = {
+  policy,
+  app,
+  claims: (ctx: { request: Request }) => ({
+    authenticated: ctx.request.headers.has('authorization'),
+  }),
+}
+
+const words: Record<string, string> = { fr: 'Connexion requise' }
+
+limixGraphql(app, {
+  schema: buildSchema('type Query { me: String }'),
+  limix,
+  // The refusal's message, in the language of the request that caused it.
+  mapRefusal: (refusal, at, ctx) => {
+    const lang = ctx.request.headers.get('accept-language')?.slice(0, 2) ?? 'en'
+    return refusal.status === 401 && at.root
+      ? { message: words[lang] ?? 'Sign in first' }
+      : undefined
+  },
+})
+```
+
 `Ctx` is the app's context (`Alxia<Ctx>`), not the request's; it defaults to an
 empty one. Name it when the app decorates its context:
 `LimixGraphqlExtras<{ db: Db }>`.
 
 A refused top-level field answers with the HTTP status of its refusal; a refused
 nested field answers 200 with the error in `errors`. Claims are read once per
-operation. See the [limix-graxia guide](https://github.com/softistx/limix/blob/develop/packages/limix-graxia/docs/graphql.md).
+operation, and only when the matched rule needs the caller. See the [limix-graxia guide](https://github.com/softistx/limix/blob/develop/packages/limix-graxia/docs/graphql.md).
 
 The endpoint is known by its handler on the app the guard sits on: whatever
 mounts it there (`limixGraphql` on the app, on a group, or on a plugin app that

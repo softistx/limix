@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { policyOf, recordingChecker, user } from './evaluation.fixtures';
+import {
+	countingClaims,
+	policyOf,
+	recordingChecker,
+	user,
+} from './evaluation.fixtures';
 import { explain } from './explain';
 import { evaluateField } from './field';
 import { evaluateRest } from './rest';
@@ -97,6 +102,40 @@ describe('explain', () => {
 		expect(result.steps.at(-1)?.terms?.[0]?.note).toBe('threw: nope');
 	});
 
+	it('shows the code of a failing coded condition on its term', async () => {
+		const gated = policyOf(
+			{
+				global: { unmatched: 'deny' },
+				rest: { '/a': { GET: { when: ['gate', 'plain'] } } },
+			},
+			{
+				gate: { check: () => false, code: 'auth.errors.email-unverified' },
+				plain: () => true,
+			},
+		);
+		const result = await explain(gated, {
+			method: 'GET',
+			path: '/a',
+			claims: user(),
+		});
+		expect(result.steps.at(-1)?.terms?.[0]).toMatchObject({
+			label: 'gate',
+			passed: false,
+			code: 'auth.errors.email-unverified',
+		});
+		const open = await explain(
+			policyOf(
+				{
+					global: { unmatched: 'deny' },
+					rest: { '/a': { GET: { when: ['plain'] } } },
+				},
+				{ plain: () => true },
+			),
+			{ method: 'GET', path: '/a', claims: user() },
+		);
+		expect(open.steps.at(-1)?.terms?.[0]).not.toHaveProperty('code');
+	});
+
 	it('explains an unmatched request and a field', async () => {
 		const unmatched = await explain(policy, {
 			method: 'GET',
@@ -150,5 +189,58 @@ describe('explain shares the code path of the evaluators', () => {
 		expect((await explain(policy, field)).decision.allow).toBe(
 			(await evaluateField(policy, field)).allow,
 		);
+	});
+});
+
+describe('explain with a claims function', () => {
+	it('gives the same steps as the claims object', async () => {
+		const { checker } = recordingChecker();
+		const claims = user({ roles: ['editor'] });
+		const eager = await explain(policy, {
+			...call,
+			claims,
+			relations: checker,
+		});
+		const probe = countingClaims(() => claims);
+		const lazy = await explain(policy, {
+			...call,
+			claims: probe.claims,
+			relations: checker,
+		});
+		expect(lazy).toEqual(eager);
+		expect(probe.reads).toBe(1);
+	});
+});
+
+describe('explain a constant object id', () => {
+	it('labels the term with the literal and marks it const', async () => {
+		const constPolicy = policyOf({
+			global: { unmatched: 'deny' },
+			rest: {
+				'/platform/settings': {
+					PUT: {
+						relations: [
+							{
+								require: [
+									[{ relation: 'edit', type: 'platform', const: 'main' }],
+								],
+							},
+						],
+					},
+				},
+			},
+		});
+		const { checker } = recordingChecker();
+		const result = await explain(constPolicy, {
+			method: 'PUT',
+			path: '/platform/settings',
+			claims: user(),
+			relations: checker,
+		});
+		const relations = result.steps.find((step) => step.kind === 'relations');
+		expect(relations?.terms?.[0]?.label).toBe(
+			'edit on platform "main" (const)',
+		);
+		expect(relations?.terms?.[0]?.note).toBeUndefined();
 	});
 });

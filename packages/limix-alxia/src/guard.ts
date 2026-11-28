@@ -11,15 +11,22 @@ import { makeHeld } from './held';
 import { checkOptions, type LimixAlxiaOptions } from './options';
 import { answer, refusalOfError } from './refusal';
 import { restCall } from './request';
-import { checkGuard, guardError, rungCodeProblems } from './setup-check';
+import { checkGuard, guardError, refusalCodeProblems } from './setup-check';
 
-/** What the claims function and the relations function read: one request's context. */
-async function who<Ctx extends object>(
+/**
+ * What the relations function reads, and the claims function wrapped: the
+ * evaluator calls it only when the matched rule needs the caller, so a public
+ * route never reads the claims.
+ */
+function who<Ctx extends object>(
 	options: LimixAlxiaOptions<Ctx>,
 	ctx: Ctx,
 	usesRelations: boolean,
-): Promise<{ claims: Claims; relations: RelationChecker | undefined }> {
-	const claims = await options.claims(ctx);
+): {
+	claims: () => Claims | Promise<Claims>;
+	relations: RelationChecker | undefined;
+} {
+	const claims = () => options.claims(ctx);
 	const { relations } = options;
 	if (typeof relations !== 'function') return { claims, relations };
 	return { claims, relations: usesRelations ? relations(ctx) : undefined };
@@ -43,7 +50,7 @@ export function limixGuard<Ctx extends object = Empty>(
 	checkOptions('limixGuard()', options as LimixAlxiaOptions<never>);
 	const { policy, app, mapRefusal } = options;
 	if (!isPolicySource(policy)) {
-		const problems = rungCodeProblems(policy);
+		const problems = refusalCodeProblems(policy);
 		if (problems.length > 0) {
 			throw new TypeError(
 				`limixGuard(): the policy does not fit:\n- ${problems.join('\n- ')}`,
@@ -73,11 +80,7 @@ export function limixGuard<Ctx extends object = Empty>(
 			const rules = held.snapshot();
 			if (isLimixRefusal(rules)) return answer(ctx, rules, mapRefusal);
 			try {
-				const { claims, relations } = await who(
-					options,
-					ctx,
-					rules.usesRelations,
-				);
+				const { claims, relations } = who(options, ctx, rules.usesRelations);
 				const call = await restCall(ctx, route, rules);
 				const decision = await evaluateRest(rules, {
 					...call,

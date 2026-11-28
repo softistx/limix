@@ -29,6 +29,12 @@ Nothing yet.
 
 ## Shipped
 
+- **0.9.0** — claims read only when a rule needs the caller (`claims` is a
+  `ClaimsInput`, an object or a function), constant object ids in relation terms
+  (`const:`), and a refusal code per `when` condition (`{ check, code }`, a
+  `code` on the failing `explain` term). `opensToAll` and `isConditionEntry` are
+  exported, a blank refusal code is refused, and any `unmatched` value but
+  `allow` denies.
 - **0.8.0** — rules split across files: `RestRulesInput` and `GraphqlRulesInput`
   check a block of rules in its own file, and `definePolicy` takes `rest` and
   `graphql` as a list of blocks, merged in list order. `@softistx/limix-codegen`

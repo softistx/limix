@@ -19,7 +19,7 @@ export function entryOf(
 	return Object.hasOwn(fields, '*') ? fields['*'] : undefined;
 }
 
-/** Whether the policy decides this field: a rule names it, or it is a root field under `unmatched: deny`. */
+/** Whether the policy decides this field: a rule names it, or it is a root field under any `unmatched` but `allow`. */
 export function governs(
 	policy: CompiledPolicy,
 	type: string,
@@ -28,7 +28,7 @@ export function governs(
 ): boolean {
 	return (
 		entryOf(policy, type, field) !== undefined ||
-		(root && policy.global.unmatched === 'deny')
+		(root && policy.global.unmatched !== 'allow')
 	);
 }
 

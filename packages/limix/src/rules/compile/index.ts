@@ -4,6 +4,9 @@ import type { Rules } from '../schema';
 import {
 	checkContradictions,
 	checkParams,
+	checkRegistry,
+	checkTerms,
+	type Registry,
 	resolveConditions,
 	usesRelations,
 } from './check';
@@ -14,9 +17,9 @@ import type {
 	CompiledPolicy,
 	CompiledRestRoute,
 	CompileOptions,
-	Condition,
 } from './types';
 
+export { isConditionEntry } from './check';
 export type {
 	CompiledGraphqlEntry,
 	CompiledPolicy,
@@ -24,6 +27,7 @@ export type {
 	CompileOptions,
 	Condition,
 	ConditionContext,
+	ConditionEntry,
 } from './types';
 
 /**
@@ -35,8 +39,8 @@ export function compilePolicy(
 	rules: Rules,
 	options: CompileOptions = {},
 ): CompiledPolicy {
-	const registry = options.conditions ?? {};
 	const issues: RulesIssue[] = [];
+	const registry = checkRegistry(options.conditions ?? {}, issues);
 
 	const restRoutes = compileRest(rules, registry, issues);
 	const graphql = compileGraphql(rules, registry, issues);
@@ -58,7 +62,7 @@ export function compilePolicy(
 /** One compiled route per rule, in document order. */
 function compileRest(
 	rules: Rules,
-	registry: Readonly<Record<string, Condition>>,
+	registry: Registry,
 	issues: RulesIssue[],
 ): CompiledRestRoute[] {
 	const matchers = new Map<
@@ -86,6 +90,7 @@ function compileRest(
 		const where = formatPath(entry.where);
 		const { rule } = entry;
 		checkContradictions(rule, where, issues);
+		checkTerms(rule, where, issues);
 		checkParams(rule, where, matcher.names, issues);
 		routes.push({
 			pattern,
@@ -138,7 +143,7 @@ function dispatchTable(
 /** The GraphQL table, or `undefined` when the document has no `graphql` block. */
 function compileGraphql(
 	rules: Rules,
-	registry: Readonly<Record<string, Condition>>,
+	registry: Registry,
 	issues: RulesIssue[],
 ): CompiledPolicy['graphql'] {
 	if (!rules.graphql) return undefined;
@@ -150,6 +155,7 @@ function compileGraphql(
 	for (const entry of graphqlEntries(rules, issues)) {
 		const where = formatPath(entry.where);
 		checkContradictions(entry.rule, where, issues);
+		checkTerms(entry.rule, where, issues);
 		types.get(entry.type)?.set(entry.field, {
 			where,
 			wildcard: entry.field === '*',

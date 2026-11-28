@@ -18,6 +18,15 @@ describe('governs', () => {
 		expect(governs(policy, 'Query', 'notes', true)).toBe(true);
 	});
 
+	test('an unknown unmatched value governs a root field, as deny does', () => {
+		const forged = {
+			...policy,
+			global: { ...policy.global, unmatched: 'bogus' },
+		} as never;
+		expect(governs(forged, 'Query', 'notes', true)).toBe(true);
+		expect(governs(forged, 'Note', 'title', false)).toBe(false);
+	});
+
 	test('an unmatched field of another type is not governed', () => {
 		expect(governs(policy, 'Note', 'title', false)).toBe(false);
 	});

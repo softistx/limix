@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, expectTypeOf, test } from 'bun:test';
 import { alxia, defineMiddleware } from '@softistx/alxia';
 import { whoOf } from '../app.fixtures';
 import { limixGuard } from '../guard';
@@ -20,6 +20,26 @@ describe('limixGraphql, types', () => {
 		};
 		app.use(limixGuard(limix));
 		expect(() => limixGraphql(app, { schema: schema(), limix })).not.toThrow();
+	});
+
+	test('mapRefusal sees the context the app builds, and claims read the same one', () => {
+		const app = alxia().use(withUser);
+		const limix: LimixAlxiaOptions<{ user: { id: string } }> = {
+			policy: gqlPolicy,
+			claims: (ctx) => ({ authenticated: ctx.user.id === 'u1' }),
+			app,
+		};
+		app.use(limixGuard(limix));
+		expect(() =>
+			limixGraphql(app, {
+				schema: schema(),
+				limix,
+				mapRefusal: (_refusal, _at, ctx) => {
+					expectTypeOf(ctx.request).toEqualTypeOf<Request>();
+					return { code: `${ctx.user.id}.refused` };
+				},
+			}),
+		).not.toThrow();
 	});
 
 	test('claims reading what the app never adds is a compile error', () => {

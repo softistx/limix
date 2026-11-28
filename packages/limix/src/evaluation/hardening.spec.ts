@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	anonymous,
+	forgeTerm,
 	policyOf,
 	recordingChecker,
 	user,
@@ -242,5 +243,163 @@ describe('noPolicy', () => {
 		expect(next.steps).toHaveLength(1);
 		expect(refusalOf(next.decision).params).toEqual({ reason: 'no-policy' });
 		expect(next.decision).not.toBe(first.decision);
+	});
+});
+
+describe('the public shortcut', () => {
+	// `compilePolicy` refuses `public` beside another term: forge what it refuses.
+	const compiled = policyOf(
+		{
+			global: { unmatched: 'deny' },
+			rest: { '/a': { GET: { roles: [['admin']] } } },
+			graphql: { Query: { a: { roles: [['admin']] } } },
+		},
+		{ c: ({ claims }) => claims['authenticated'] === true },
+	);
+	const forge = (rule: object) => {
+		const route = compiled.restRoutesByMethod.get('GET')?.[0];
+		const entry = compiled.graphql?.['Query']?.['a'];
+		if (!route || !entry) throw new Error('expected a route and an entry');
+		return {
+			...compiled,
+			restRoutesByMethod: new Map([['GET', [{ ...route, rule }]]]),
+			graphql: { Query: { a: { ...entry, rule } } },
+		} as never;
+	};
+	const { checker } = recordingChecker();
+	const cases: [string, object][] = [
+		['roles', { public: true, roles: [['admin']] }],
+		['permissions', { public: true, permissions: [['x']] }],
+		['when', { public: true, when: ['c'] }],
+		[
+			'relations',
+			{
+				public: true,
+				relations: [{ require: [[{ relation: 'view', type: 'doc' }]] }],
+			},
+		],
+		['an empty roles list', { public: true, roles: [] }],
+	];
+
+	for (const [name, rule] of cases) {
+		it(`still reads the claims and refuses an anonymous caller for public beside ${name}, on REST and GraphQL`, async () => {
+			const forged = forge(rule);
+			let reads = 0;
+			const claims = () => {
+				reads++;
+				return anonymous;
+			};
+			const rest = await evaluateRest(forged, {
+				method: 'GET',
+				path: '/a',
+				claims,
+				relations: checker,
+			});
+			expect(rest.allow).toBe(false);
+			expect(reads).toBe(1);
+			const field = await evaluateField(forged, {
+				type: 'Query',
+				field: 'a',
+				claims,
+				relations: checker,
+			});
+			expect(field.allow).toBe(false);
+			expect(reads).toBe(2);
+		});
+	}
+
+	it('refuses everyone for public beside an empty roles list', async () => {
+		const forged = forge({ public: true, roles: [] });
+		for (const claims of [user(), user({ roles: ['admin'] })]) {
+			const decision = await evaluateRest(forged, {
+				method: 'GET',
+				path: '/a',
+				claims,
+			});
+			expect(decision.allow).toBe(false);
+		}
+	});
+
+	it('still lets the caller who holds the role through', async () => {
+		const forged = forge({ public: true, roles: [['admin']] });
+		const decision = await evaluateRest(forged, {
+			method: 'GET',
+			path: '/a',
+			claims: () => user({ roles: ['admin'] }),
+		});
+		expect(decision.allow).toBe(true);
+	});
+});
+
+describe('a hand-built term with a malformed constant', () => {
+	const compiled = policyOf({
+		global: { unmatched: 'deny' },
+		rest: { '/a/:id': { GET: { relations } } },
+		graphql: { Query: { a: { relations } } },
+	});
+
+	const terms: object[] = [
+		...['', '  ', 1, null, ['main']].map((value) => ({ const: value })),
+		{ const: 'main', from: 'param.id' },
+		{ const: 'main', from: 'args.id' },
+	];
+	for (const extra of terms) {
+		it(`sends no query and refuses for ${JSON.stringify(extra)}, never falling back to the request`, async () => {
+			const forged = forgeTerm(compiled, {
+				relation: 'view',
+				type: 'doc',
+				...extra,
+			});
+			const { checker, calls } = recordingChecker();
+			const rest = await evaluateRest(forged, {
+				method: 'GET',
+				path: '/a/n1',
+				claims: user(),
+				request: { params: { id: 'n1' } },
+				relations: checker,
+			});
+			const field = await evaluateField(forged, {
+				type: 'Query',
+				field: 'a',
+				claims: user(),
+				args: { id: 'n1' },
+				relations: checker,
+			});
+			expect(rest.allow).toBe(false);
+			expect(field.allow).toBe(false);
+			expect(calls).toHaveLength(0);
+		});
+	}
+});
+
+describe('a hand-built policy with an unknown unmatched value', () => {
+	const compiled = policyOf({ global: { unmatched: 'allow' } });
+	const forged = {
+		...compiled,
+		global: { ...compiled.global, unmatched: 'bogus' },
+	} as never;
+
+	it('refuses a REST call no rule names, rather than letting it through', async () => {
+		const decision = await evaluateRest(forged, {
+			method: 'GET',
+			path: '/nothing',
+			claims: user(),
+		});
+		expect(decision.allow).toBe(false);
+	});
+
+	it('refuses a root field no rule names, and leaves a nested one to its parent', async () => {
+		const root = await evaluateField(forged, {
+			type: 'Query',
+			field: 'nothing',
+			claims: anonymous,
+		});
+		expect(root.allow).toBe(false);
+		const nested = await evaluateField(forged, {
+			type: 'Note',
+			field: 'body',
+			claims: anonymous,
+		});
+		expect(nested.allow).toBe(true);
 	});
 });

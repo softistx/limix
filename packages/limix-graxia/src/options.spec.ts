@@ -29,6 +29,25 @@ describe('checkOptions', () => {
 		);
 	});
 
+	test('statusExtension is a boolean, and left out keeps the status', () => {
+		expect(() =>
+			checkOptions('t()', { ...ok, statusExtension: 'no' as never }),
+		).toThrow('`statusExtension` is a boolean');
+		expect(() =>
+			checkOptions('t()', { ...ok, statusExtension: false }),
+		).not.toThrow();
+		expect(() => checkOptions('t()', ok)).not.toThrow();
+	});
+
+	test('fits is a function', () => {
+		expect(() => checkOptions('t()', { ...ok, fits: 'no' as never })).toThrow(
+			'`fits` is a function',
+		);
+		expect(() =>
+			checkOptions('t()', { ...ok, fits: () => true }),
+		).not.toThrow();
+	});
+
 	test('a static policy that uses relations needs a checker', () => {
 		const relational = { ...policy, usesRelations: true };
 		expect(() => checkOptions('t()', { ...ok, policy: relational })).toThrow(

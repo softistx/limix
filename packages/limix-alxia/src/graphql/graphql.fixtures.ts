@@ -1,5 +1,7 @@
-import { alxia } from '@softistx/alxia';
+import { alxia, type Empty } from '@softistx/alxia';
+import type { ServerContext } from '@softistx/alxia-graphql';
 import { compilePolicy, definePolicy } from '@softistx/limix';
+import type { MapRefusal } from '@softistx/limix-graxia';
 import { buildSchema, type GraphQLObjectType } from 'graphql';
 import { ok, whoOf } from '../app.fixtures';
 import { limixGuard } from '../guard';
@@ -45,7 +47,11 @@ export function schema() {
 /** An app with the REST guard, a REST route and the GraphQL endpoint, all on one options object. */
 export function graphqlApp(
 	extra: Partial<LimixAlxiaOptions<{ request: Request }>> = {},
-	graphqlExtra: { mapRefusal?: never; nonNull?: 'allow' | 'refuse' } = {},
+	graphqlExtra: {
+		mapRefusal?: MapRefusal<ServerContext<Empty>>;
+		statusExtension?: boolean;
+		nonNull?: 'allow' | 'refuse';
+	} = {},
 ) {
 	const app = alxia();
 	const limix: LimixAlxiaOptions<{ request: Request }> = {

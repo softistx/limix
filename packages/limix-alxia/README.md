@@ -62,7 +62,7 @@ const app = alxia()
 app.use(limixGuard({
   policy,
   app, // the app, or group, this guard is given to
-  // Read once per request that reaches a route.
+  // Read once per request, only when the matched rule needs the caller.
   claims: (ctx: { request: Request }) => {
     const token = ctx.request.headers.get('authorization')?.replace(/^Bearer /, '')
     return token === 'admin-token'
@@ -123,8 +123,8 @@ const issues = checkRoutes(policy, app)
 It returns a `readonly RouteIssue[]` (empty means fine) and never throws. Call it
 in a spec, `expect(checkRoutes(policy, app)).toEqual([])`, or once the routes are
 declared at boot. `checkGuard(guard, app)` has the same shape. A `RouteIssue` is
-`{ kind, path, message, fix }`, with `kind` one of `rung-code`, `unmatched-rule`,
-`open-route` and `separated-guards`.
+`{ kind, path, message, fix }`, with `kind` one of `rung-code`, `condition-code`, `unmatched-rule`,
+`open-route` and `separated-guards`. A failing `when` condition answers 403 with the code it registered (`{ check, code }`) and `params: { condition }` in the body.
 
 ### Serve GraphQL behind the same rules
 
@@ -164,7 +164,7 @@ limixGraphql(app, { schema, limix }) // the SAME object
   `limixGuard` (and `limixGraphql`) is judged by that guard alone, the innermost
   one that owns the route. The outer file names none of its routes; an outer
   rule for one makes `checkRoutes` report it and the guard answer 503
-  `policy-mismatch`. See `docs/alxia.md`.
+  `policy-mismatch`. See [Routes mounted conditionally](./docs/alxia.md#routes-mounted-conditionally).
 - Requests are judged by the decoded path as the handler sees it, so a literal
   `/users/me` rule written before `/users/:id` applies, and `/users/%6De` is
   `/users/me`.

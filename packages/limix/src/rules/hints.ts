@@ -27,6 +27,29 @@ export const RELATION_TERM_HINTS: Readonly<Record<string, string>> = {
 	id: 'renamed: use from',
 };
 
+/** The refusal of a relation term that gives both `const` and `from`. */
+export const CONST_AND_FROM_HINT =
+	'`const` and `from` are exclusive: a term names its object id or reads it from the request';
+
+/** A string with something in it besides whitespace: the rule for a `const` and a refusal `code`. */
+export const nonBlank = (value: unknown): value is string =>
+	typeof value === 'string' && NON_BLANK.test(value);
+
+/** `nonBlank` as a pattern, which a JSON schema can carry (`pattern: "\\S"`). */
+export const NON_BLANK = /\S/;
+
+/** The refusal of a relation term whose `const` is not a non-blank string. */
+export const CONST_EMPTY_HINT = '`const` must be a non-blank string';
+
+/** The refusal of a refusal `code` that is not a non-blank string. */
+export const CODE_BLANK_HINT = '`code` must be a non-blank string';
+
+/** What `explain` says of a term whose `const` is not a non-blank string. */
+export const CONST_EMPTY_NOTE = 'the `const` is not a non-blank string';
+
+/** What `explain` says of a term that gives both `const` and `from`. */
+export const CONST_AND_FROM_NOTE = '`const` and `from` are exclusive';
+
 /** What a `$` in a role name used to mean. */
 export const ROLE_DOMAIN_HINT =
 	'`$domain` is removed: per-tenant roles are not in 1.0';

@@ -120,6 +120,35 @@ describe('guardSchema, static policy', () => {
 		expect(result.errors?.[0]?.extensions?.['status']).toBe(418);
 	});
 
+	test('statusExtension: false drops extensions.status and keeps http.status on a refused field', async () => {
+		const schema = guardSchema(fixtureSchema(), {
+			policy,
+			claims: () => claims.anon,
+			statusExtension: false,
+		});
+		const result = await run(schema, '{ me secret }', {});
+		expect(result.errors?.map((e) => e.extensions)).toEqual([
+			{ code: 'auth.errors.unauthenticated', http: { status: 401 } },
+			{ code: 'auth.errors.unauthenticated', http: { status: 401 } },
+		]);
+	});
+
+	test('without the plugin mapRefusal sees the resolver context of its own call', async () => {
+		const schema = guardSchema(fixtureSchema(), {
+			policy,
+			claims: () => claims.anon,
+			mapRefusal: (_r, _at, ctx: { lang?: string }) => ({
+				code: `${ctx.lang}.refused`,
+			}),
+		});
+		const [fr, en] = await Promise.all([
+			run(schema, '{ me }', { lang: 'fr' }),
+			run(schema, '{ me }', { lang: 'en' }),
+		]);
+		expect(fr.errors?.[0]?.message).toBe('fr.refused');
+		expect(en.errors?.[0]?.message).toBe('en.refused');
+	});
+
 	test('a relations function of the context reaches the rule', async () => {
 		const withRelations = compilePolicy(
 			definePolicy({
@@ -181,8 +210,42 @@ describe('guardSchema, static policy', () => {
 			policy,
 			claims: () => null as never,
 		});
-		const result = await run(schema, '{ open }', {});
+		const result = await run(schema, '{ me }', {});
 		expect(result.errors?.[0]?.originalError).toBeInstanceOf(TypeError);
+	});
+
+	test('a public field resolves without reading the claims', async () => {
+		let reads = 0;
+		const claimsFn = () => {
+			reads++;
+			throw new Error('db down');
+		};
+		const schema = guardSchema(fixtureSchema(), { policy, claims: claimsFn });
+		const result = await run(schema, '{ open }', {});
+		expect(result.errors).toBeUndefined();
+		expect(reads).toBe(0);
+	});
+
+	test('a public non-null field builds under the default nonNull and resolves with a failing claims read', async () => {
+		const health = compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				graphql: { Query: { health: { public: true } } },
+			}),
+		);
+		const base = fixtureSchema('type Query { health: String! }');
+		const field = base.getQueryType()?.getFields()['health'];
+		if (field) field.resolve = () => 'ok';
+		const schema = guardSchema(base, {
+			policy: health,
+			claims: () => {
+				throw new Error('db down');
+			},
+		});
+		const result = await run(schema, '{ health }', {});
+		expect(result.errors).toBeUndefined();
+		expect(result.data).toEqual({ health: 'ok' });
 	});
 
 	test('a root-type field reached below another field carries no http', async () => {
@@ -215,5 +278,61 @@ describe('guardSchema, static policy', () => {
 		expect(nested.errors?.[0]?.extensions?.['http']).toBeUndefined();
 		const top = await run(guarded, '{ secret }', as(claims.reader));
 		expect(top.errors?.[0]?.extensions?.['http']).toEqual({ status: 403 });
+	});
+});
+
+describe('guardSchema, a refusal code per condition', () => {
+	const gated = (check: () => boolean) =>
+		guardSchema(fixtureSchema(), {
+			policy: compilePolicy(
+				definePolicy({
+					limix: 1,
+					global: { unmatched: 'deny' },
+					graphql: { Query: { me: { authenticated: true, when: ['gate'] } } },
+				}),
+				{
+					conditions: {
+						gate: { check, code: 'auth.errors.email-unverified' },
+					},
+				},
+			),
+			claims: (ctx: { who: Claims }) => ctx.who,
+		});
+
+	test('a failing coded condition carries its code and params.condition, status 403', async () => {
+		const result = await run(
+			gated(() => false),
+			'{ me }',
+			as(claims.reader),
+		);
+		expect(result.data).toEqual({ me: null });
+		expect(result.errors?.[0]?.extensions).toMatchObject({
+			code: 'auth.errors.email-unverified',
+			status: 403,
+			params: { condition: 'gate' },
+		});
+	});
+
+	test('a passing coded condition allows, and a throwing one still refuses with 403', async () => {
+		expect(
+			(
+				await run(
+					gated(() => true),
+					'{ me }',
+					as(claims.reader),
+				)
+			).errors,
+		).toBeUndefined();
+		const thrown = await run(
+			gated(() => {
+				throw new Error('boom');
+			}),
+			'{ me }',
+			as(claims.reader),
+		);
+		expect(thrown.errors?.[0]?.extensions).toMatchObject({
+			code: 'auth.errors.email-unverified',
+			status: 403,
+		});
 	});
 });

@@ -263,6 +263,43 @@ describe('signRules', () => {
 			}
 		});
 
+		it('does not take a null entry of a map as a name', async () => {
+			const rules = {
+				...RULES,
+				rest: { '/a': { GET: { authenticated: true, when: ['x'] } } },
+			};
+			const error = await refused(rules, {
+				conditions: { x: null } as never,
+			});
+			expect(error).toBeInstanceOf(RulesError);
+		});
+
+		it('does not take an entry core refuses as a condition for a name', async () => {
+			const rules = {
+				...RULES,
+				rest: { '/a': { GET: { authenticated: true, when: ['x'] } } },
+			};
+			const entries = [{}, { check: 1 }, { check: () => true, code: ' ' }];
+			for (const x of entries) {
+				const error = await refused(rules, { conditions: { x } as never });
+				expect(error).toBeInstanceOf(RulesError);
+			}
+		});
+
+		it('does not take an entry with a throwing getter for a name', async () => {
+			const rules = {
+				...RULES,
+				rest: { '/a': { GET: { authenticated: true, when: ['x'] } } },
+			};
+			const x = {
+				get check(): never {
+					throw new Error('boom');
+				},
+			};
+			const error = await refused(rules, { conditions: { x } as never });
+			expect(error).toBeInstanceOf(RulesError);
+		});
+
 		it('gives the same result for the array and the map form', async () => {
 			const rules = {
 				...RULES,

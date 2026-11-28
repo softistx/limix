@@ -1,4 +1,4 @@
-export type { Claims, Subject } from './claims';
+export type { Claims, ClaimsInput, Subject } from './claims';
 export { explain } from './explain';
 export { evaluateField, type FieldInput } from './field';
 export type { PolicyInput } from './held';
@@ -15,4 +15,5 @@ export {
 } from './refusal';
 export type { RelationChecker, RelationQuery } from './relations';
 export { evaluateRest, type RestInput, type RestRequest } from './rest';
+export { opensToAll } from './rule';
 export type { Explanation, Step, StepKind, TermStep } from './steps';

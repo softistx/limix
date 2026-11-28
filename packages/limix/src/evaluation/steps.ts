@@ -17,6 +17,8 @@ export interface TermStep {
 	/** The alternative of the DNF this term belongs to, when it is one. */
 	alternative?: number | undefined;
 	note?: string | undefined;
+	/** The refusal code a failing `when` condition registered, when it has one. */
+	code?: string | undefined;
 }
 
 /** One stage of an evaluation, in the order it ran. */

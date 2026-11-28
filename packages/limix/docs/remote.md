@@ -54,7 +54,8 @@ The response body is a compact JWS with:
   would misread.
 
 The `rules` claim goes through `parseRules` and `compilePolicy`, with the
-`conditions` option. A rule that names a condition you did not register is
+`conditions` option (each entry a function or `{ check, code? }`, see
+[`when`](rules.md#when)). A rule that names a condition you did not register is
 refused: a remote file carries no code, only the names of predicates your
 service registers.
 
@@ -83,8 +84,9 @@ check and its readers agree. A token past its `exp` is returned with
 
 Options: `audience` (required), `issuer`, `typ` (default `DEFAULT_TYP`,
 `limix-rules+jwt`), `conditions` (default none: a rule naming a condition is
-refused) and `now` (milliseconds, default `Date.now`). `ALGORITHMS`, exported
-beside it, lists the four algorithms a token may use.
+refused; an entry is a function or `{ check, code? }`, see
+[`when`](rules.md#when)) and `now` (milliseconds, default `Date.now`).
+`ALGORITHMS`, exported beside it, lists the four algorithms a token may use.
 
 ```ts
 import { verifyRules } from '@softistx/limix/remote'
@@ -223,6 +225,10 @@ The `ver` floor comes only from live-verified tokens and survives a withdrawal,
 so after a copy expires an older, still-unexpired token is refused as
 `STALE_VERSION`.
 
+A client of an older version refuses a token whose rules use a key it does not
+know, such as a relation term's `const` (an unknown key), and keeps the copy it
+holds: it fails closed. Upgrade the clients before publishing such a token.
+
 ### A custom store
 
 A `PolicyStore` has `read()`, which gives back what was written or `null`, and
@@ -268,7 +274,7 @@ const policy = remotePolicy({
 | `audience` | required | Required `aud` |
 | `typ` | `limix-rules+jwt` | Required `typ` header |
 | `jwksUri`, `issuer` | one of them | Where keys come from; `issuer` is also checked as `iss` |
-| `conditions` | none | The predicates a rule's `when` may name |
+| `conditions` | none | The predicates a rule's `when` may name: a function or `{ check, code? }` each |
 | `trustedKeys` | none | JWK thumbprints a stored key set may hold |
 | `timeoutMs` | 10 000 | Per pull, discovery, key fetch and store read |
 | `intervalMs` | 60 000 | Poll period |

@@ -22,13 +22,31 @@ describe('remapPayload', () => {
 		});
 	});
 
+	test('mapRefusal gets the context passed to remapPayload', () => {
+		const ctx = { lang: 'fr' };
+		const seen: unknown[] = [];
+		remapPayload(
+			{ errors: [thrown(['me'])] },
+			{
+				mapRefusal: (_r, _at, given) => {
+					seen.push(given);
+					return undefined;
+				},
+				ctx,
+			},
+		);
+		expect(seen[0]).toBe(ctx);
+	});
+
 	test('a nested path carries no http, and mapRefusal sees the field', () => {
 		const seen: unknown[] = [];
 		const result = remapPayload(
 			{ errors: [thrown(['note', 'body'])] },
-			(_r, at) => {
-				seen.push(at);
-				return { code: 'mine' };
+			{
+				mapRefusal: (_r, at) => {
+					seen.push(at);
+					return { code: 'mine' };
+				},
 			},
 		);
 		const [error] = result.errors as GraphQLError[];

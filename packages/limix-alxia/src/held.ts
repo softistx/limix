@@ -3,6 +3,7 @@ import {
 	isPolicySource,
 	LimixRefusal,
 } from '@softistx/limix';
+import { reportMismatch } from './mismatch';
 import type { LimixAlxiaOptions } from './options';
 import { outageOf } from './outage';
 import { guardIssues, policyIssues } from './setup-check';
@@ -42,14 +43,7 @@ export function makeHeld(
 			].map((issue) => `${issue.path}: ${issue.message}`);
 			ok = problems.length === 0;
 			checked.set(held, ok);
-			if (!ok) {
-				if (options.onMismatch) options.onMismatch(problems);
-				else {
-					console.error(
-						`limix-alxia: the policy does not fit the app, every request is refused with 503:\n- ${problems.join('\n- ')}`,
-					);
-				}
-			}
+			if (!ok) reportMismatch(options, held, problems);
 		}
 		return ok;
 	};

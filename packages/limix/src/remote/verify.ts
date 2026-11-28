@@ -8,7 +8,7 @@ import {
 } from 'jose';
 import {
 	type CompiledPolicy,
-	type Condition,
+	type ConditionEntry,
 	compilePolicy,
 	LIMIX_FORMAT_VERSION,
 	parseRules,
@@ -22,7 +22,7 @@ export const ALGORITHMS = ['RS256', 'PS256', 'ES256', 'EdDSA'] as const;
 export interface VerifyOptions {
 	typ: string;
 	/** The predicates the rules' `when` may name. */
-	conditions?: Readonly<Record<string, Condition>>;
+	conditions?: Readonly<Record<string, ConditionEntry>>;
 	audience: string;
 	issuer?: string;
 	now: number;

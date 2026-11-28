@@ -99,7 +99,7 @@ describe('checkPolicy with Type.*', () => {
 	});
 
 	test('names each non-null field a wildcard covers under nonNull: refuse', () => {
-		const bad = policyOf({ 'Note.*': { public: true } });
+		const bad = policyOf({ 'Note.*': { authenticated: true } });
 		expect(() => checkPolicy(bad, schema, 'refuse')).toThrow(
 			"Note.*: covers Note.id, which is non-null, so a refusal would null its parent; make it nullable, or pass `nonNull: 'allow'`",
 		);
@@ -109,8 +109,8 @@ describe('checkPolicy with Type.*', () => {
 	test('a field with its own rule is judged by that rule, not by the wildcard', () => {
 		const nullable = buildSchema('type Query { a: String! b: String }');
 		const own = policyOf({
-			'Query.*': { public: true },
-			'Query.a': { public: true },
+			'Query.*': { authenticated: true },
+			'Query.a': { authenticated: true },
 		});
 		let message = '';
 		try {
@@ -126,7 +126,7 @@ describe('checkPolicy with Type.*', () => {
 		const nullable = buildSchema('type Query { a: String b: String }');
 		expect(() =>
 			checkPolicy(
-				policyOf({ 'Query.*': { public: true } }),
+				policyOf({ 'Query.*': { authenticated: true } }),
 				nullable,
 				'refuse',
 			),

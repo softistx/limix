@@ -27,7 +27,7 @@ declarations import without extensions, so `nodenext` is not supported.
 | Export | What it is |
 | --- | --- |
 | `guardSchema(schema, options)` | A copy of the schema whose fields answer to the rules; the original is never touched |
-| `limixGraxia(options)` | The graxia plugin: reads the claims once per operation, refuses an unguarded schema, remaps refusals in every result |
+| `limixGraxia(options)` | The graxia plugin: reads the claims once per operation (only when a rule needs the caller), refuses an unguarded schema, remaps refusals in every result |
 | `refusalError(refusal, options?)` | A refusal as the `GraphQLError` a guarded field throws |
 | `graphqlOperations(schemaOrSdl, { fields? })` | The operations of a schema, for `coverage()` |
 | `checkNeeds(policy, schema)` | Where a field's `@needs` and the rule that guards it disagree |
@@ -59,7 +59,8 @@ const options = {
       Mutation: { retire: { permissions: [['notes:retire']] } },
     },
   })),
-  // Read once per operation, from what your `context` option returned.
+  // Read once per operation, only when the matched rule needs the caller,
+  // from what your `context` option returned.
   // stand-in: read these from your verified token, never from a client header
   claims: (ctx: { request: Request }) => ({
     authenticated: ctx.request.headers.has('authorization'),
@@ -141,6 +142,7 @@ printSchemaFor(schema, { can: canOf({ authenticated: true, scope: 'books:read' }
   the plugin refuses to start otherwise, since the original's fields are open.
 - A static policy refuses a named non-null field at `guardSchema` (a refusal
   would null its parent): make the field nullable, or pass `nonNull: 'allow'`.
+  A `public: true` rule is exempt, since it never refuses.
 - A policy source passes every field the snapshot has no rule on, root fields
   under `unmatched: deny` excepted. A held policy that does not fit the schema
   is refused 503 `policy-mismatch`

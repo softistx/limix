@@ -86,6 +86,41 @@ mapRefusal: (refusal) => (refusal.status === 401 ? { code: 'app.sign-in' } : und
 onMismatch: (problems) => logger.error({ problems })
 ```
 
+### `limixGraphql(): `nonNull` is 'refuse' or 'allow'`
+
+**When:** `nonNull` is given to `limixGraphql` and is neither value.
+**Why:** it says what a non-null named field does: `'refuse'` (default) rejects
+the schema at setup, `'allow'` lets a refusal null its parent.
+**Fix:**
+
+```ts
+limixGraphql(app, { schema, limix, nonNull: 'allow' })
+```
+
+### `limixGraphql(): `statusExtension` is a boolean`
+
+**When:** `statusExtension` is given to `limixGraphql` and is not `true` or `false`.
+**Why:** it only switches `extensions.status` on or off for every refused field.
+**Fix:**
+
+```ts
+limixGraphql(app, { schema, limix, statusExtension: false })
+```
+
+### `evaluateRest: the claims function must return a claims object`
+
+### `limix-graxia: `claims` must return a claims object ({ authenticated: boolean, ... })`
+
+**When:** the `claims` function of `limixGuard` (REST, the first message) or of
+`limixGraphql`'s `limix` (GraphQL, graxia's message) resolves to `undefined`,
+`null` or anything but an object.
+**Why:** a rule never runs on claims it did not get.
+**Fix:** return an object, `{}` for an anonymous caller:
+
+```ts
+claims: (ctx) => ctx.session?.claims ?? {}
+```
+
 ### `<limixGuard() | limixGraphql()>: the rules use relations; pass `relations`, a RelationChecker (janusRelations() from @softistx/limix-janus) or a function of the context returning one`
 
 **When:** a static policy has a rule with `relations` and the options have no
@@ -181,8 +216,29 @@ relations:
     code: auth.errors.not-a-viewer
 ```
 
-A policy from a source is not thrown on: it answers
-the `policy-mismatch` entry under Refusals.
+A policy from a source is not thrown on: the REST guard answers
+the `policy-mismatch` entry under Refusals, and `limixGraphql`'s field guard
+answers 503 `policy-mismatch` the same way, until a valid policy is swapped in.
+`onMismatch` (else `console.error`) hears it once per policy, even with
+`limixGuard` and `limixGraphql` on one options object.
+
+### `<limixGuard() | limixGraphql()>: the policy does not fit:` `- <where>: the condition "<name>"'s code "<code>" is outside `auth.errors.`, ...`
+
+**When:** a static policy registers a `when` condition as `{ check, code }` with
+a `code` outside `auth.errors.` (REST or GraphQL). `checkRoutes` reports it as a
+`condition-code` issue.
+**Why:** the same as for a rung: `refusalOf` of `@softistx/alxia-access` reads
+only `auth.errors.` and `tenancy.errors.`.
+**Fix:** give the condition a code under `auth.errors.`, or none (the refusal is
+then `auth.errors.forbidden`, still with `params.condition`):
+
+```ts
+compilePolicy(rules, {
+  conditions: {
+    emailProved: { check: ({ claims }) => claims['emailVerified'] === true, code: 'auth.errors.email-unverified' },
+  },
+})
+```
 
 ## Checks
 
@@ -192,12 +248,16 @@ the `policy-mismatch` entry under Refusals.
 
 - `unmatched-rule`: a typo in the rule, or a route that was removed (the same check the guard makes on the first request). A rule for method `*` is shown as `* /admin/*` and is taken by a route of any method.
 - `rung-code`, `<where>: the relation rung's code "<code>" is outside `auth.errors.` ...`: as above.
+- `condition-code`, `<where>: the condition "<name>"'s code "<code>" is outside `auth.errors.` ...`: see the entry above.
 
 **Why:** the rule judges nothing, or a refusal would not be read.
 **Fix:** correct the pattern (`/files/*path`, `/notes/:id`) or the route, then
 run the check again. Call it after the routes are declared. A rule of the outer
 file for a route a group's guard judges is not taken either: move it to that
 group's file.
+
+A route mounted only behind a flag needs a rule built from the same flag: see
+[Routes mounted conditionally](alxia.md#routes-mounted-conditionally).
 
 ```ts
 expect(checkRoutes(policy, app)).toEqual([])
@@ -276,6 +336,9 @@ or outside the scope it was used in). The log line (or `onMismatch`) lists which
 **Fix:** run `checkRoutes(policy, app)` in a spec to find the rule. Also check
 the guard is given the app that serves the routes: see
 [a fork answers 503 policy-mismatch](#a-fork-answers-503-policy-mismatch).
+For a route that is mounted only behind a feature flag, build the rules from the
+same flag: see
+[Routes mounted conditionally](alxia.md#routes-mounted-conditionally).
 
 ### `503 { "code": "limix.errors.unavailable", "params": { "reason": "no-relation-checker" } }`
 
@@ -341,3 +404,14 @@ anonymous caller), and let `claims` return `{ authenticated: false }` for it:
 claims: (ctx: { user?: { id: string } }) =>
   ctx.user ? { authenticated: true, subject: { type: 'user', id: ctx.user.id } } : { authenticated: false }
 ```
+
+### My tenant check no longer runs on a public route
+
+**When:** an unknown or suspended tenant used to be refused (a `TenancyError`
+thrown by `claims`) on every route, and now a `public` route, or any route
+under `unmatched: allow`, answers 200.
+**Why:** `claims` is read only when the matched rule needs the caller, so a
+public route never runs it.
+**Fix:** move the check into a middleware declared before `limixGuard` (see
+[Claims and tenants](alxia.md#claims-and-tenants)); `claims` keeps building the
+caller.

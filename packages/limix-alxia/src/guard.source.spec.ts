@@ -112,6 +112,25 @@ describe('limixGuard, policy source', () => {
 		});
 	});
 
+	test('a source whose policy has a condition code outside auth.errors. is 503 policy-mismatch on the first request', async () => {
+		const bad = compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				rest: { '/open': { GET: { when: ['gate'] } } },
+			}),
+			{ conditions: { gate: { check: () => true, code: 'app.x' } } },
+		);
+		const app = alxia();
+		app.use(limixGuard({ policy: mutableSource(bad), claims: whoOf, app }));
+		app.get('/open', ok);
+		const res = await call(app, '/open', { who: 'reader' });
+		expect(res.status).toBe(503);
+		expect(await res.json()).toMatchObject({
+			params: { reason: 'policy-mismatch' },
+		});
+	});
+
 	test('a static source behaves as its policy', async () => {
 		const app = guardedApp({ policy: staticSource(policy) });
 		expect((await call(app, '/open')).status).toBe(200);

@@ -22,25 +22,43 @@ export interface RefusalAt {
 export interface RefusalAnswer {
 	code?: string;
 	message?: string;
+	/** An HTTP error status, 400 to 599; anything else throws. */
 	status?: number;
+	/** Replaces the refusal's `params` (`{}` leaves an empty object); `null` drops them from `extensions`. */
+	params?: Record<string, unknown> | null;
 }
 
-export type MapRefusal = (
+/**
+ * Rewords a refusal. `ctx` is the context of the operation the refusal belongs
+ * to (the resolver's context for a guarded field, the operation's own context
+ * for a refusal a resolver threw), never another operation's.
+ */
+export type MapRefusal<Ctx extends object = Empty> = (
 	refusal: Refusal,
 	at: RefusalAt,
+	ctx: Ctx,
 ) => RefusalAnswer | undefined;
 
 export interface LimixGraxiaOptions<Ctx extends object = Empty> {
 	/** The compiled rules, or a source that may hold none yet (fails closed). */
 	policy: CompiledPolicy | PolicySource;
-	/** Who is calling: read once per operation with the plugin, once per governed field without it. */
+	/** Who is calling: read once per operation with the plugin, once per governed field without it, and only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`). */
 	claims: (ctx: Ctx) => Claims | Promise<Claims>;
 	/** The relations port, or a function of the context. */
 	relations?: RelationChecker | ((ctx: Ctx) => RelationChecker);
-	/** Rewords a refusal's code, message or status. */
-	mapRefusal?: MapRefusal;
-	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it at `guardSchema`. */
+	/** Rewords a refusal's code, message or status; it also gets the context of the operation (to word it in the caller's language, say). */
+	mapRefusal?: MapRefusal<Ctx>;
+	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it at `guardSchema`; a `public` rule is exempt, it never refuses. */
 	nonNull?: 'refuse' | 'allow';
+	/** `false` leaves `extensions.status` off every refusal (`code`, `params` and a top-level field's `http.status` stay, so the HTTP status is unchanged); default `true`. */
+	statusExtension?: boolean;
+	/**
+	 * An extra fit check on a policy a source holds, beyond the schema check: a
+	 * held policy it rejects is answered 503 `policy-mismatch`, as one that does
+	 * not fit the schema is. Called once per held policy (its verdict is kept),
+	 * for a source only: a static policy is yours to check before `guardSchema`.
+	 */
+	fits?: (policy: CompiledPolicy) => boolean;
 	/** Called once each time a policy source stops holding a policy. */
 	onUnavailable?: () => void;
 }
@@ -81,5 +99,12 @@ export function checkOptions(
 	const { nonNull } = options;
 	if (nonNull !== undefined && nonNull !== 'refuse' && nonNull !== 'allow') {
 		throw new TypeError(`${caller}: \`nonNull\` is 'refuse' or 'allow'`);
+	}
+	if (options.fits !== undefined && typeof options.fits !== 'function') {
+		throw new TypeError(`${caller}: \`fits\` is a function`);
+	}
+	const { statusExtension } = options;
+	if (statusExtension !== undefined && typeof statusExtension !== 'boolean') {
+		throw new TypeError(`${caller}: \`statusExtension\` is a boolean`);
 	}
 }

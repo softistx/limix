@@ -166,7 +166,9 @@ function graphqlStatus(
 	};
 }
 
+// Only `allow` opens, as the guard reads it: any other value, a hand-built
+// policy's typo included, refuses.
 const uncovered = (unmatched: 'allow' | 'deny'): Verdict => ({
 	status: 'uncovered',
-	unmatched,
+	unmatched: unmatched === 'allow' ? 'allow' : 'deny',
 });

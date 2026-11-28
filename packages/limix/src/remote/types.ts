@@ -1,5 +1,5 @@
 import type { JSONWebKeySet } from 'jose';
-import type { Condition } from '../rules';
+import type { ConditionEntry } from '../rules';
 import type { PolicySource } from '../source';
 import type { RemotePolicyError } from './errors';
 
@@ -48,7 +48,7 @@ export interface RemotePolicyOptions {
 	 * The predicates the pulled rules' `when` may name. A document naming one
 	 * that is not here is refused (`RULES_REFUSED`): a remote file carries no code.
 	 */
-	conditions?: Readonly<Record<string, Condition>>;
+	conditions?: Readonly<Record<string, ConditionEntry>>;
 	/** The key set's URL. Give this, `issuer`, or both. */
 	jwksUri?: string;
 	/**

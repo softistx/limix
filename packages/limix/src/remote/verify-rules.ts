@@ -1,5 +1,5 @@
 import { createLocalJWKSet, type JSONWebKeySet } from 'jose';
-import type { CompiledPolicy, Condition } from '../rules';
+import type { CompiledPolicy, ConditionEntry } from '../rules';
 import { DEFAULT_TYP } from './defaults';
 import { RemotePolicyError } from './errors';
 import { verifyPolicyToken } from './verify';
@@ -13,7 +13,7 @@ export interface VerifyRulesOptions {
 	/** Required `typ` header; default `limix-rules+jwt`. */
 	typ?: string;
 	/** The predicates the rules' `when` may name; none when absent. */
-	conditions?: Record<string, Condition>;
+	conditions?: Readonly<Record<string, ConditionEntry>>;
 	/** Milliseconds since the epoch; default `Date.now`. */
 	now?: () => number;
 }

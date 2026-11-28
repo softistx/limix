@@ -37,11 +37,99 @@ describe('checkPolicy', () => {
 
 	test('refuses a named non-null field unless nonNull is allow', () => {
 		const schema = buildSchema('type Query { a: String! }');
-		const named = compile({ Query: { a: { public: true } } });
+		const named = compile({ Query: { a: { authenticated: true } } });
 		expect(() => checkPolicy(named, schema, 'refuse')).toThrow(
 			'is non-null, so a refusal would null its parent',
 		);
 		expect(() => checkPolicy(named, schema, 'allow')).not.toThrow();
+	});
+
+	test('a public rule is exempt from the non-null check, any other rule is not', () => {
+		const schema = buildSchema('type Query { health: String! }');
+		expect(() =>
+			checkPolicy(
+				compile({ Query: { health: { public: true } } }),
+				schema,
+				'refuse',
+			),
+		).not.toThrow();
+		expect(() =>
+			checkPolicy(
+				compile({ Query: { health: { authenticated: true } } }),
+				schema,
+				'refuse',
+			),
+		).toThrow('Query.health: is non-null');
+	});
+
+	test('a public Type.* wildcard covers non-null fields, a non-public one does not', () => {
+		const schema = buildSchema(
+			'type Query { a: String } type Note { id: ID! }',
+		);
+		expect(() =>
+			checkPolicy(
+				compile({ Note: { '*': { public: true } } }),
+				schema,
+				'refuse',
+			),
+		).not.toThrow();
+		expect(() =>
+			checkPolicy(
+				compile({ Note: { '*': { authenticated: true } } }),
+				schema,
+				'refuse',
+			),
+		).toThrow('Note.*: covers Note.id');
+	});
+
+	test('a public wildcard does not exempt a field with its own non-public rule', () => {
+		const schema = buildSchema(
+			'type Query { a: String } type Note { id: ID! }',
+		);
+		const mixed = compile({
+			Note: { '*': { public: true }, id: { authenticated: true } },
+		});
+		expect(() => checkPolicy(mixed, schema, 'refuse')).toThrow(
+			'Note.id: is non-null',
+		);
+	});
+
+	test.each([
+		['public alone', {}, false],
+		['public beside roles: []', { roles: [] }, true],
+		['public beside permissions', { permissions: [['a']] }, true],
+		['public beside when', { when: ['x'] }, true],
+		[
+			'public beside relations',
+			{
+				relations: [
+					{ require: [[{ relation: 'view', type: 'n', from: 'id' }]] },
+				],
+			},
+			true,
+		],
+	])('a hand-built rule: %s', (_name, extra, refused) => {
+		const schema = buildSchema('type Query { health: String! }');
+		const built = compile({ Query: { health: { public: true } } });
+		const entry = built.graphql?.['Query']?.['health'];
+		if (!entry) throw new Error('fixture');
+		const hand = {
+			...built,
+			graphql: {
+				Query: { health: { ...entry, rule: { ...entry.rule, ...extra } } },
+			},
+		} as typeof built;
+		const check = () => checkPolicy(hand, schema, 'refuse');
+		if (refused) expect(check).toThrow('Query.health: is non-null');
+		else expect(check).not.toThrow();
+	});
+
+	test('a rule that only asks authenticated is not exempt', () => {
+		const schema = buildSchema('type Query { health: String! }');
+		const built = compile({ Query: { health: { authenticated: true } } });
+		expect(() => checkPolicy(built, schema, 'refuse')).toThrow(
+			'Query.health: is non-null',
+		);
 	});
 
 	test('refuses a subscription rule that reads source', () => {

@@ -1,5 +1,5 @@
 import { DEFAULT_FROM } from '../rules/terms';
-import { type Claims, isAuthenticated } from './claims';
+import { type ClaimsInput, claimsReader, isAuthenticated } from './claims';
 import { graphqlEntry } from './graphql-entry';
 import { heldPolicy, noPolicy, type PolicyInput } from './held';
 import { ALLOW, type Decision, forbidden, unauthenticated } from './refusal';
@@ -18,7 +18,11 @@ export interface FieldInput {
 	 * integration whose schema renames a root sets it from the schema.
 	 */
 	root?: boolean | undefined;
-	claims: Claims;
+	/**
+	 * The caller, or a function that reads it: called at most once per
+	 * evaluation, only when the matched rule needs the caller.
+	 */
+	claims: ClaimsInput;
 	args?: Readonly<Record<string, unknown>> | undefined;
 	/** The resolver's parent value; ids can be read from `source.`. */
 	source?: unknown;
@@ -32,9 +36,7 @@ export async function decideField(
 	input: PolicyInput,
 	call: FieldInput,
 ): Promise<Explanation> {
-	if (typeof call.claims !== 'object' || call.claims === null) {
-		throw new TypeError('evaluateField: pass the `claims`');
-	}
+	const read = claimsReader(call.claims, 'evaluateField');
 	const policy = heldPolicy(input);
 	if (!policy) return noPolicy();
 	const where = `${call.type}.${call.field}`;
@@ -42,7 +44,7 @@ export async function decideField(
 	const entry = graphqlEntry(policy, call.type, call.field);
 	if (!entry) {
 		const root = call.root ?? ROOT_TYPES.has(call.type);
-		const open = !root || policy.global.unmatched !== 'deny';
+		const open = !root || policy.global.unmatched === 'allow';
 		steps.push({
 			kind: 'unmatched',
 			label: root
@@ -52,7 +54,7 @@ export async function decideField(
 		});
 		const decision: Decision = open
 			? ALLOW
-			: isAuthenticated(call.claims)
+			: isAuthenticated(await read())
 				? forbidden()
 				: unauthenticated();
 		return { decision, steps };
@@ -66,18 +68,19 @@ export async function decideField(
 	const decision = await applyRule(
 		entry.rule,
 		entry.conditions,
-		{
-			claims: call.claims,
+		read,
+		(claims) => ({
+			claims,
 			relations: call.relations,
 			roots: { args, source: call.source },
 			defaultFrom: DEFAULT_FROM.graphql,
 			context: {
-				claims: call.claims,
+				claims,
 				args,
 				source: call.source,
 				...(call.info === undefined ? {} : { info: call.info }),
 			},
-		},
+		}),
 		steps,
 	);
 	return { decision, steps };

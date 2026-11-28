@@ -4,6 +4,7 @@ import { evaluateRest } from '../evaluation/rest';
 import { DEFAULT_TYP } from './defaults';
 import { codes, HOUR, make, settled, track } from './harness.fixtures';
 import { rulesFor, T0 } from './publisher.fixtures';
+import type { RemotePolicyOptions } from './types';
 
 const when = (name: string) => ({
 	limix: 1,
@@ -132,6 +133,49 @@ describe('remotePolicy: rules and conditions', () => {
 		});
 		expect(asked).toBe(1);
 		expect(decision.allow).toBe(false);
+	});
+});
+
+describe('remotePolicy: object-form conditions', () => {
+	it('accepts { check, code } in the options and compiles the pulled rules with it', async () => {
+		const { policy } = await make(
+			{
+				conditions: {
+					open: { check: () => false, code: 'auth.errors.closed' },
+				},
+			},
+			async (p) => {
+				p.state.body = await p.sign({ ver: 1, rules: when('open') });
+				p.state.etag = '"w"';
+			},
+		);
+		track(policy);
+		await settled(policy);
+		const decision = await evaluateRest(policy, {
+			method: 'GET',
+			path: '/a',
+			claims: { authenticated: true },
+		});
+		expect(decision.allow ? null : decision.refusal.code).toBe(
+			'auth.errors.closed',
+		);
+	});
+});
+
+describe('remotePolicy: condition option types', () => {
+	it('accepts { check, code } and rejects a code without a check', () => {
+		const base = { rulesUrl: 'https://x.test/rules', audience: 'a' };
+		const ok: RemotePolicyOptions = {
+			...base,
+			conditions: { owner: { check: () => true, code: 'auth.errors.x' } },
+		};
+		const bad: RemotePolicyOptions = {
+			...base,
+			// @ts-expect-error a `code` without a `check` is no ConditionEntry
+			conditions: { owner: { code: 'x' } },
+		};
+		expect(Object.keys(ok.conditions ?? {})).toEqual(['owner']);
+		expect(Object.keys(bad.conditions ?? {})).toEqual(['owner']);
 	});
 });
 

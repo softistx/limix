@@ -136,7 +136,8 @@ Any other top-level key throws.
 - `unmatched` (required): `allow` or `deny`. What a REST path, or a GraphQL root
   field, that no rule names is answered. `deny` makes the file the exhaustive
   list of what the service exposes. It is required so that leaving a door open
-  is written down.
+  is written down. Only `allow` opens: any other value, a hand-built policy's
+  typo included, denies.
 - `basePath`: a prefix put before every REST pattern, e.g. `/api`.
 
 ### REST rules
@@ -327,7 +328,8 @@ graphql:
   appears, a list of notes included. It is evaluated once for each field the
   request selects, so it costs one evaluation per field and per object.
 - With `@softistx/limix-graxia`, a static policy under `nonNull: 'refuse'`
-  refuses a wildcard that covers a non-null field; see its
+  refuses a wildcard that covers a non-null field, unless the wildcard is
+  `public` and nothing else (it never refuses); see its
   [guide](https://github.com/softistx/limix/blob/develop/packages/limix-graxia/docs/graphql.md#the-non-null-rule).
 
 ## Terms of a rule
@@ -374,10 +376,11 @@ Per-object checks, answered later through a relations port. The value is a list
 of rungs, checked in order; the first that fails denies. Each rung has:
 
 - `require`: alternatives of terms, same nesting as `roles`. A term is
-  `{ relation, type, from }`: the caller must hold `relation` on an object of
-  `type`, whose id is read from `from`.
+  `{ relation, type, from }` or `{ relation, type, const }`: the caller must
+  hold `relation` on an object of `type`, whose id is read from `from` or, for
+  a singleton, named by `const`.
 - `onDeny`: `NOT_FOUND` (the default) or `FORBIDDEN`.
-- `code`: the refusal's code, in place of the default one of the answer
+- `code`: the refusal's code (a non-blank string), in place of the default one of the answer
   (`auth.errors.not-found`, `auth.errors.forbidden`). Put a custom code under
   `auth.errors.`: `@softistx/alxia-access` reads no other prefix (but
   `tenancy.errors.`).
@@ -417,6 +420,42 @@ relations:
 A stranger gets 404 on the first rung, a viewer who tries to write gets 403 on
 the second.
 
+#### A singleton object: `const`
+
+A model with one object every role hangs off (a single `platform:main`) has no
+request value that holds its id. A term names it with `const`, a literal
+non-blank string, in place of `from`:
+
+```yaml
+/platform/settings:
+  PUT:
+    relations:
+      - require: [[{ relation: edit, type: platform, const: main }]]
+        onDeny: FORBIDDEN
+```
+
+```ts
+{
+  relations: [
+    {
+      require: [[{ relation: 'edit', type: 'platform', const: 'main' }]],
+      onDeny: 'FORBIDDEN',
+    },
+  ],
+}
+```
+
+- The checker receives `{ type: 'platform', id: 'main' }`; the request never
+  changes it. The route needs no `:id`, and the same term works on GraphQL.
+- `const` and `from` are exclusive: a term names its object id or reads it
+  from the request. Both, an empty, blank or non-string `const` is refused when
+  the rules are parsed and again when the policy is compiled.
+- The check does not look at the request at all. Anyone who holds the relation
+  on the singleton passes for every object the route serves, so use it for
+  rules about the singleton itself (platform settings), not to guard a record
+  a request picks.
+- `explain` labels the term `edit on platform "main" (const)`.
+
 ### `when`
 
 A list of condition names; every one must hold. A condition is a function you
@@ -438,6 +477,37 @@ const policy = compilePolicy(rules, {
 A condition receives `{ claims, request, args, source, info }` (REST fills
 `request` and `info`; GraphQL fills `args`, `source` and `info`) and returns a boolean or a promise of one.
 A name that is not registered throws at `compilePolicy`.
+
+A registration is a function, or `{ check, code }` to give the refusal of that
+condition a code of its own. The code is declared once, beside the predicate it
+names, and the rules format stays as it is:
+
+```ts
+const policy = compilePolicy(rules, {
+  conditions: {
+    emailProved: {
+      check: ({ claims }) => claims['emailVerified'] === true,
+      code: 'auth.errors.email-unverified',
+    },
+    workingHours: ({ claims }) => claims['shift'] === 'day', // still a bare function
+  },
+})
+```
+
+A failing condition answers 403 with its `code`, or `auth.errors.forbidden` when
+it has none, and `params: { condition: '<name>' }` either way, so a host can word
+the refusal by condition. The code never changes the decision or the status. A
+condition that throws, or answers anything but `true`, denies with the same code.
+An entry that is neither a function nor `{ check: function, code?: non-blank
+string }` throws a `RulesError` at `compilePolicy` (path `conditions.<name>`). A
+host that reads refusals by `auth.errors.` (an alxia host) keeps the code under
+that prefix; `@softistx/limix-alxia` refuses a static policy whose condition
+code is outside it. `explain` shows the code on the failing term.
+
+Put a check in a condition when it reads only the caller's claims and the
+request (a verified email, a shift, a plan). A check on data the resolver itself
+loads (the record being changed) belongs in the application's own guard, after
+the policy has let the caller reach it.
 
 ### `authenticated` and `public`
 

@@ -35,6 +35,30 @@ describe('definePolicy', () => {
 		expect(rules.rest).toBeDefined();
 	});
 
+	it('accepts a constant object id on a relation term, typed', () => {
+		const rules = definePolicy({
+			limix: 1,
+			global: { unmatched: 'deny' },
+			rest: {
+				'/platform/settings': {
+					GET: {
+						relations: [
+							{
+								require: [
+									[{ relation: 'edit', type: 'platform', const: 'main' }],
+								],
+							},
+						],
+					},
+				},
+			},
+		});
+		expect(
+			rules.rest?.['/platform/settings']?.GET?.relations?.[0]?.require[0]?.[0]
+				?.const,
+		).toBe('main');
+	});
+
 	it('fails to compile on a typo', () => {
 		typeOnly(() => {
 			// Each line below is refused by the compiler; typecheck is the assertion.
@@ -59,6 +83,36 @@ describe('definePolicy', () => {
 			definePolicy({ limix: 2, global: { unmatched: 'deny' } });
 			// @ts-expect-error global.unmatched is required
 			definePolicy({ limix: 1, global: {} });
+		});
+	});
+
+	it('refuses a term with both const and from, at compile time', () => {
+		typeOnly(() => {
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				rest: {
+					'/a': {
+						GET: {
+							relations: [
+								{
+									require: [
+										[
+											// @ts-expect-error `const` and `from` are exclusive
+											{
+												relation: 'edit',
+												type: 'platform',
+												const: 'main',
+												from: 'param.id',
+											},
+										],
+									],
+								},
+							],
+						},
+					},
+				},
+			});
 		});
 	});
 
@@ -167,6 +221,35 @@ describe('definePolicy: conditions', () => {
 		);
 		expect(rules.rest?.['/a']?.GET?.when).toEqual(['workingHours', 'ownsBook']);
 		expect(calls).toBe(0);
+		typeOnly(() =>
+			definePolicy(
+				{
+					limix: 1,
+					global: unmatched,
+					rest: {
+						// @ts-expect-error `weekend` is not one of the conditions given
+						'GET /a': { when: ['weekend'] },
+					},
+				},
+				{ conditions },
+			),
+		);
+	});
+
+	it('types `when` from object-form conditions too', () => {
+		const conditions = {
+			emailProved: { check: yes, code: 'auth.errors.email-unverified' },
+			plain: yes,
+		};
+		const rules = definePolicy(
+			{
+				limix: 1,
+				global: unmatched,
+				rest: { 'GET /a': { when: ['emailProved', 'plain'] } },
+			},
+			{ conditions },
+		);
+		expect(rules.rest?.['/a']?.GET?.when).toEqual(['emailProved', 'plain']);
 		typeOnly(() =>
 			definePolicy(
 				{

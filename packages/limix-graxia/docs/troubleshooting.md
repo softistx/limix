@@ -73,6 +73,16 @@ guardSchema(schema, { policy, claims, relations: janusRelations({ access }) })
 guardSchema(schema, { policy, claims, nonNull: 'allow' })
 ```
 
+### `<guardSchema() | limixGraxia()>: `statusExtension` is a boolean`
+
+**When:** `statusExtension` holds anything but `true` or `false`.
+**Why:** the option only says whether a refusal carries `extensions.status`.
+**Fix:**
+
+```ts
+guardSchema(schema, { policy, claims, statusExtension: false })
+```
+
 ### `guardSchema(): this schema is already guarded`
 
 **When:** passing the result of `guardSchema` to `guardSchema` again.
@@ -100,7 +110,8 @@ const guarded = guardSchema(schema, options) // not guardSchema(guarded, ...)
   its parent; make it nullable, or pass `nonNull: 'allow'`` — the same, for a
   field a `Type.*` rule covers (one line for each such field). Make the field
   nullable, or pass `nonNull: 'allow'`. A field with a rule of its own is
-  judged by that rule's line, not the wildcard's.
+  judged by that rule's line, not the wildcard's. A `public: true` rule never
+  raises these two lines: it cannot refuse.
 - `<Type>.<field>: a subscription starts with no `source`, so a relation
   reading `source.` fails at subscribe; read `args.``.
 
@@ -143,9 +154,10 @@ claims: async (ctx) => (await verify(ctx.request)) ?? { authenticated: false }
 ### `auth.errors.unauthenticated`, `auth.errors.forbidden`, `auth.errors.not-found`
 
 **When:** a field's rule refuses the caller. `extensions.status` is 401, 403
-and 404, and a refused top-level field also asks for that HTTP status.
-**Why:** the claims do not meet the rule: not signed in, or a role, permission
-or relation is missing. A root field with no rule is refused too under
+and 404 (unless `statusExtension: false`), and a refused top-level field also
+asks for that HTTP status.
+**Why:** the claims do not meet the rule: not signed in, or a role, permission,
+relation or `when` condition is missing or fails. A root field with no rule is refused too under
 `unmatched: deny`.
 **Fix:** check the claims your `claims` option returns (a missing `scope`
 makes every permission fail), the rule, and the
@@ -174,7 +186,9 @@ that is not an object type, on a field the type lacks, or on a Subscription
 field with a relation whose `from` reads `source.` (a subscription starts with
 no source). A source is never
 checked when a policy is swapped in, so the guard checks each policy it holds,
-once, and fails closed rather than leave that rule unenforced.
+once, and fails closed rather than leave that rule unenforced. The `fits`
+option adds a check of your own (limix-alxia's `limixGraphql` uses it for a
+refusal code its host cannot read): a policy it rejects answers the same way.
 **Fix:** correct the rules file and swap it in; the next call is served. To
 find the line before deploy, check the file against the schema in a spec with
 a static policy, which lists each problem:
@@ -194,10 +208,10 @@ a governed field that has no `resolve` of its own does not use it.
 **Why:** the guard wraps the field with graphql's `defaultFieldResolver`.
 **Fix:** give the field a `resolve` of its own, or leave it out of the rules.
 
-### A raw graphql-js host reads the claims once per field
+### A raw graphql-js host reads the claims once per governed non-public field
 
 **When:** no `limixGraxia()` plugin, and `claims` (or a `relations` function)
-runs for every governed field.
+runs for every governed non-public field (a `public` field never reads it).
 **Why:** only the plugin's own context is trusted to remember an answer, since a
 host may reuse one context object for several callers.
 **Fix:** add the plugin (one read per operation), or make `claims` cheap.
@@ -215,7 +229,8 @@ a short life), so the client reconnects and the claims are read again.
 **When:** a resolver threw a `LimixRefusal` itself and `mapRefusal` ran on it.
 **Why:** the error in a result names the field and its path, not its parent
 type. A refusal a guarded field made carries the real type.
-**Fix:** decide on `at.field`, the refusal's code or its params.
+**Fix:** decide on `at.field`, the refusal's code or its params, or on the
+context `mapRefusal` gets as its third argument.
 
 ### `canOf: claims must be an object`
 
