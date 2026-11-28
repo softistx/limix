@@ -100,7 +100,8 @@ const guarded = guardSchema(schema, options) // not guardSchema(guarded, ...)
   its parent; make it nullable, or pass `nonNull: 'allow'`` — the same, for a
   field a `Type.*` rule covers (one line for each such field). Make the field
   nullable, or pass `nonNull: 'allow'`. A field with a rule of its own is
-  judged by that rule's line, not the wildcard's.
+  judged by that rule's line, not the wildcard's. A `public: true` rule never
+  raises these two lines: it cannot refuse.
 - `<Type>.<field>: a subscription starts with no `source`, so a relation
   reading `source.` fails at subscribe; read `args.``.
 

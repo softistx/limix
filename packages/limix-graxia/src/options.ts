@@ -39,7 +39,7 @@ export interface LimixGraxiaOptions<Ctx extends object = Empty> {
 	relations?: RelationChecker | ((ctx: Ctx) => RelationChecker);
 	/** Rewords a refusal's code, message or status. */
 	mapRefusal?: MapRefusal;
-	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it at `guardSchema`. */
+	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it at `guardSchema`; a `public` rule is exempt, it never refuses. */
 	nonNull?: 'refuse' | 'allow';
 	/** Called once each time a policy source stops holding a policy. */
 	onUnavailable?: () => void;

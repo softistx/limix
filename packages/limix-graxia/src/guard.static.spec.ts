@@ -197,6 +197,28 @@ describe('guardSchema, static policy', () => {
 		expect(reads).toBe(0);
 	});
 
+	test('a public non-null field builds under the default nonNull and resolves with a failing claims read', async () => {
+		const health = compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				graphql: { Query: { health: { public: true } } },
+			}),
+		);
+		const base = fixtureSchema('type Query { health: String! }');
+		const field = base.getQueryType()?.getFields()['health'];
+		if (field) field.resolve = () => 'ok';
+		const schema = guardSchema(base, {
+			policy: health,
+			claims: () => {
+				throw new Error('db down');
+			},
+		});
+		const result = await run(schema, '{ health }', {});
+		expect(result.errors).toBeUndefined();
+		expect(result.data).toEqual({ health: 'ok' });
+	});
+
 	test('a root-type field reached below another field carries no http', async () => {
 		const schema = fixtureSchema(`
 			type Query { secret: String }
