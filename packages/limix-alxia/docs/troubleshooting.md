@@ -341,3 +341,14 @@ anonymous caller), and let `claims` return `{ authenticated: false }` for it:
 claims: (ctx: { user?: { id: string } }) =>
   ctx.user ? { authenticated: true, subject: { type: 'user', id: ctx.user.id } } : { authenticated: false }
 ```
+
+### My tenant check no longer runs on a public route
+
+**When:** an unknown or suspended tenant used to be refused (a `TenancyError`
+thrown by `claims`) on every route, and now a `public` route, or any route
+under `unmatched: allow`, answers 200.
+**Why:** `claims` is read only when the matched rule needs the caller, so a
+public route never runs it.
+**Fix:** move the check into a middleware declared before `limixGuard` (see
+[Claims and tenants](alxia.md#claims-and-tenants)); `claims` keeps building the
+caller.

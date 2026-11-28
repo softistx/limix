@@ -244,3 +244,88 @@ describe('noPolicy', () => {
 		expect(next.decision).not.toBe(first.decision);
 	});
 });
+
+describe('the public shortcut', () => {
+	// `compilePolicy` refuses `public` beside another term: forge what it refuses.
+	const compiled = policyOf(
+		{
+			global: { unmatched: 'deny' },
+			rest: { '/a': { GET: { roles: [['admin']] } } },
+			graphql: { Query: { a: { roles: [['admin']] } } },
+		},
+		{ c: ({ claims }) => claims['authenticated'] === true },
+	);
+	const forge = (rule: object) => {
+		const route = compiled.restRoutesByMethod.get('GET')?.[0];
+		const entry = compiled.graphql?.['Query']?.['a'];
+		if (!route || !entry) throw new Error('expected a route and an entry');
+		return {
+			...compiled,
+			restRoutesByMethod: new Map([['GET', [{ ...route, rule }]]]),
+			graphql: { Query: { a: { ...entry, rule } } },
+		} as never;
+	};
+	const { checker } = recordingChecker();
+	const cases: [string, object][] = [
+		['roles', { public: true, roles: [['admin']] }],
+		['permissions', { public: true, permissions: [['x']] }],
+		['when', { public: true, when: ['c'] }],
+		[
+			'relations',
+			{
+				public: true,
+				relations: [{ require: [[{ relation: 'view', type: 'doc' }]] }],
+			},
+		],
+		['an empty roles list', { public: true, roles: [] }],
+	];
+
+	for (const [name, rule] of cases) {
+		it(`still reads the claims and refuses an anonymous caller for public beside ${name}, on REST and GraphQL`, async () => {
+			const forged = forge(rule);
+			let reads = 0;
+			const claims = () => {
+				reads++;
+				return anonymous;
+			};
+			const rest = await evaluateRest(forged, {
+				method: 'GET',
+				path: '/a',
+				claims,
+				relations: checker,
+			});
+			expect(rest.allow).toBe(false);
+			expect(reads).toBe(1);
+			const field = await evaluateField(forged, {
+				type: 'Query',
+				field: 'a',
+				claims,
+				relations: checker,
+			});
+			expect(field.allow).toBe(false);
+			expect(reads).toBe(2);
+		});
+	}
+
+	it('refuses everyone for public beside an empty roles list', async () => {
+		const forged = forge({ public: true, roles: [] });
+		for (const claims of [user(), user({ roles: ['admin'] })]) {
+			const decision = await evaluateRest(forged, {
+				method: 'GET',
+				path: '/a',
+				claims,
+			});
+			expect(decision.allow).toBe(false);
+		}
+	});
+
+	it('still lets the caller who holds the role through', async () => {
+		const forged = forge({ public: true, roles: [['admin']] });
+		const decision = await evaluateRest(forged, {
+			method: 'GET',
+			path: '/a',
+			claims: () => user({ roles: ['admin'] }),
+		});
+		expect(decision.allow).toBe(true);
+	});
+});

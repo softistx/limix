@@ -181,8 +181,20 @@ describe('guardSchema, static policy', () => {
 			policy,
 			claims: () => null as never,
 		});
-		const result = await run(schema, '{ open }', {});
+		const result = await run(schema, '{ me }', {});
 		expect(result.errors?.[0]?.originalError).toBeInstanceOf(TypeError);
+	});
+
+	test('a public field resolves without reading the claims', async () => {
+		let reads = 0;
+		const claimsFn = () => {
+			reads++;
+			throw new Error('db down');
+		};
+		const schema = guardSchema(fixtureSchema(), { policy, claims: claimsFn });
+		const result = await run(schema, '{ open }', {});
+		expect(result.errors).toBeUndefined();
+		expect(reads).toBe(0);
 	});
 
 	test('a root-type field reached below another field carries no http', async () => {

@@ -95,3 +95,47 @@ describe('missing claims', () => {
 		}
 	});
 });
+
+describe('a claims function that resolves to a non-object', () => {
+	const gate = policyOf({
+		global: { unmatched: 'deny' },
+		rest: { '/me': { GET: { authenticated: true } } },
+		graphql: { Query: { me: { authenticated: true } } },
+	});
+	const bad = [null, undefined, 3, 'x', true];
+
+	it('throws a TypeError and never allows', async () => {
+		for (const value of bad) {
+			const claims = () => value as never;
+			const asyncClaims = async () => value as never;
+			for (const read of [claims, asyncClaims]) {
+				await expect(
+					evaluateRest(gate, { method: 'GET', route: '/me', claims: read }),
+				).rejects.toThrow(
+					'evaluateRest: the claims function must return a claims object',
+				);
+				await expect(
+					evaluateRest(gate, { method: 'GET', route: '/x', claims: read }),
+				).rejects.toThrow(TypeError);
+				await expect(
+					evaluateField(gate, { type: 'Query', field: 'me', claims: read }),
+				).rejects.toThrow(
+					'evaluateField: the claims function must return a claims object',
+				);
+				await expect(
+					explain(gate, { type: 'Query', field: 'x', claims: read }),
+				).rejects.toThrow(TypeError);
+			}
+		}
+	});
+
+	it('still takes a claims function that is not read as a non-object up front', async () => {
+		await expect(
+			evaluateRest(gate, {
+				method: 'GET',
+				route: '/me',
+				claims: 'x' as never,
+			}),
+		).rejects.toThrow('evaluateRest: pass the `claims`');
+	});
+});

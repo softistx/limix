@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	anonymous,
+	countingClaims,
+	forbiddenClaims,
 	policyOf,
 	recordingChecker,
 	user,
@@ -188,5 +190,71 @@ describe('unmatched fields', () => {
 			claims: anonymous,
 		});
 		expect(decision.allow).toBe(true);
+	});
+});
+
+describe('claims as a function', () => {
+	const lazy = policyOf({
+		global: { unmatched: 'deny' },
+		graphql: {
+			Query: { open: { public: true }, me: { authenticated: true } },
+			Account: { email: { authenticated: true } },
+		},
+	});
+	const open = policyOf({ global: { unmatched: 'allow' } });
+
+	it('never calls it for a public rule', async () => {
+		const probe = forbiddenClaims();
+		const decision = await evaluateField(lazy, {
+			type: 'Query',
+			field: 'open',
+			claims: probe.claims,
+		});
+		expect(decision.allow).toBe(true);
+		expect(probe.reads).toBe(0);
+	});
+
+	it('calls it once for a rule that needs the caller', async () => {
+		const probe = countingClaims();
+		const decision = await evaluateField(lazy, {
+			type: 'Query',
+			field: 'me',
+			claims: probe.claims,
+		});
+		expect(decision.allow).toBe(true);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('never reads it for an unmatched root under `unmatched: allow`', async () => {
+		const probe = forbiddenClaims();
+		const decision = await evaluateField(open, {
+			type: 'Query',
+			field: 'x',
+			claims: probe.claims,
+		});
+		expect(decision.allow).toBe(true);
+		expect(probe.reads).toBe(0);
+	});
+
+	it('reads it once for an unmatched root under `deny`', async () => {
+		const probe = countingClaims(() => anonymous);
+		const decision = await evaluateField(lazy, {
+			type: 'Query',
+			field: 'x',
+			claims: probe.claims,
+		});
+		expect(decision.allow).toBe(false);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('never reads it for an unmatched non-root field, which falls under no `deny`', async () => {
+		const probe = forbiddenClaims();
+		const decision = await evaluateField(lazy, {
+			type: 'Account',
+			field: 'name',
+			claims: probe.claims,
+		});
+		expect(decision.allow).toBe(true);
+		expect(probe.reads).toBe(0);
 	});
 });
