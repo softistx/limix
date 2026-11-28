@@ -6,15 +6,6 @@ dates here, and the version something shipped in is the only number.
 ## Now
 
 - **1.0 API freeze** — the breaks found by the API review.
-- **Claims read only when a rule needs the caller** — a rule that does not name
-  the caller no longer forces the claims to be read.
-  ([#84](https://github.com/softistx/limix/issues/84))
-- **Constant object ids in relation terms** — a `const:` term names a fixed
-  object id in a relation check.
-  ([#78](https://github.com/softistx/limix/issues/78))
-- **A refusal code per `when` condition** — each condition carries its own
-  refusal code, so a consumer tells which one refused.
-  ([#79](https://github.com/softistx/limix/issues/79))
 
 ## Next
 
@@ -38,6 +29,12 @@ Nothing yet.
 
 ## Shipped
 
+- **0.9.0** — claims read only when a rule needs the caller (`claims` is a
+  `ClaimsInput`, an object or a function), constant object ids in relation terms
+  (`const:`), and a refusal code per `when` condition (`{ check, code }`, a
+  `code` on the failing `explain` term). `opensToAll` and `isConditionEntry` are
+  exported, a blank refusal code is refused, and any `unmatched` value but
+  `allow` denies.
 - **0.8.0** — rules split across files: `RestRulesInput` and `GraphqlRulesInput`
   check a block of rules in its own file, and `definePolicy` takes `rest` and
   `graphql` as a list of blocks, merged in list order. `@softistx/limix-codegen`

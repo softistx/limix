@@ -382,7 +382,7 @@ app.use(limixGuard({
 
 ```ts
 interface Refusal { readonly code: string; readonly status: number; readonly params: Readonly<Record<string, unknown>> }
-interface RefusalAnswer { code?: string; status?: ErrorStatus; detail?: string } // ErrorStatus: alxia's 4xx and 5xx
+interface RefusalAnswer { code?: string; status?: ErrorStatus; detail?: string; params?: Record<string, unknown> | null } // ErrorStatus: alxia's 4xx and 5xx
 ```
 
 For a GraphQL field the form is `(refusal, at, ctx)`, given to
@@ -390,7 +390,9 @@ For a GraphQL field the form is `(refusal, at, ctx)`, given to
 
 `import type { ErrorStatus } from '@softistx/limix-alxia'` types a `mapRefusal` answer's `status` (alxia's 4xx and 5xx statuses).
 
-`detail` is the problem's `detail`, or the JSON body's `message`. Returning a
+`detail` is the problem's `detail`, or the JSON body's `message`. `params`
+replaces the refusal's (an object), and `null` leaves `params` off the answer,
+so a condition's name stays server side. Returning a
 `Response` replaces the answer entirely. `status` is typed as alxia's error
 statuses (a `302` is a compile error); a value outside 400 to 599 that gets
 past the types still throws a `TypeError` when the request is answered.
@@ -459,7 +461,7 @@ closed and reads the source once per request.
 | Situation | Answer |
 | --- | --- |
 | The source holds none | 503 `limix.errors.unavailable`, `params.reason: 'no-policy'`; claims not read |
-| The held policy does not fit the app's routes | 503, `params.reason: 'policy-mismatch'` |
+| The held policy does not fit the app's routes, or a rung or condition code is outside `auth.errors.` (GraphQL too) | 503, `params.reason: 'policy-mismatch'` |
 | A source's rules use relations and there is no `relations` | 503, `params.reason: 'no-relation-checker'` |
 
 `onUnavailable` runs once per outage and is re-armed when a fitting policy is
@@ -471,7 +473,7 @@ fitting one seen by the REST guard, ends it, so the next outage is reported
 again, with or without the REST guard. `policy-mismatch` is decided once per policy, on the first request
 (routes are declared after `use()`), and has these causes:
 
-- a relation rung's `code`, or a `when` condition's registered `code`, outside `auth.errors.`;
+- a relation rung's `code`, or a `when` condition's registered `code`, outside `auth.errors.` (on `limixGraphql` too: its field guard answers `policy-mismatch` for it, and `onMismatch` hears it once per policy for the options `limixGuard` shares);
 - a REST rule that no route of the app takes (a typo, a removed route).
 
 The check also looks at every route and socket of `app`: one whose chain does
@@ -695,7 +697,7 @@ not a REST rule for `POST /graphql`. `limixGraphql` takes everything
 | --- | --- | --- | --- |
 | `limix` | `LimixAlxiaOptions` | required | The guard's options object, the same one |
 | `mapRefusal` | limix-graxia's `MapRefusal<ServerContext<Ctx>>`, `(refusal, at, ctx) => RefusalAnswer \| undefined` | none | Rewords a refused field's GraphQL error; `at` is the field, `ctx` the context of the refusal's own operation. Three arguments, unlike the guard's REST `mapRefusal` `(refusal, ctx)`, which is not used here |
-| `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | A named field that is non-null would turn a refusal into a null parent; `'refuse'` rejects it at setup |
+| `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | A named field that is non-null would turn a refusal into a null parent; `'refuse'` rejects it at setup, except a field whose rule is `public` and nothing else (it never refuses) |
 | `statusExtension` | `boolean` | `true` | `false` leaves `extensions.status` off a refused field's error (`code`, `params` and a top-level field's HTTP status stay): `limixGraphql(app, { schema, limix, statusExtension: false })` |
 
 The extras are exported as `LimixGraphqlExtras<Ctx extends object = Empty>` from

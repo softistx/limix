@@ -1,5 +1,9 @@
 import { needsOf } from '@softistx/graxia/agent';
-import type { CompiledGraphqlEntry, CompiledPolicy } from '@softistx/limix';
+import {
+	type CompiledGraphqlEntry,
+	type CompiledPolicy,
+	opensToAll,
+} from '@softistx/limix';
 import {
 	type GraphQLField,
 	type GraphQLSchema,
@@ -40,7 +44,7 @@ type Rule = CompiledGraphqlEntry['rule'];
 function enforced(
 	rule: Rule | undefined,
 ): readonly (readonly string[])[] | undefined {
-	return rule === undefined || rule.public === true
+	return rule === undefined || opensToAll(rule)
 		? undefined
 		: (rule.permissions ?? undefined);
 }

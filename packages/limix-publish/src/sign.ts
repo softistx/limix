@@ -3,6 +3,7 @@ import {
 	type Condition,
 	type ConditionEntry,
 	compilePolicy,
+	isConditionEntry,
 	LIMIX_FORMAT_VERSION,
 	parseRules,
 } from '@softistx/limix';
@@ -64,7 +65,7 @@ function stubs(names: Iterable<string>): Record<string, Condition> {
 	return Object.fromEntries([...names].map((name) => [name, accept]));
 }
 
-/** The condition names to allow: a list, or the own function or object entries of a map. */
+/** The condition names to allow: a list, or the own entries of a map that core takes as a condition (`isConditionEntry`). */
 function namesOf(
 	conditions: SignRulesOptions['conditions'],
 	parsed: unknown,
@@ -72,13 +73,7 @@ function namesOf(
 	if (conditions === undefined) return [...conditionNames(parsed)];
 	if (Array.isArray(conditions)) return conditions;
 	const map = conditions as Readonly<Record<string, unknown>>;
-	return Object.keys(map).filter((name) => {
-		const entry = map[name];
-		return (
-			typeof entry === 'function' ||
-			(entry !== null && typeof entry === 'object')
-		);
-	});
+	return Object.keys(map).filter((name) => isConditionEntry(map[name]));
 }
 
 /**

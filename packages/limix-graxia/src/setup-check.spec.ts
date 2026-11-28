@@ -94,7 +94,21 @@ describe('checkPolicy', () => {
 		);
 	});
 
-	test('a hand-built public rule with other terms is not exempt', () => {
+	test.each([
+		['public alone', {}, false],
+		['public beside roles: []', { roles: [] }, true],
+		['public beside permissions', { permissions: [['a']] }, true],
+		['public beside when', { when: ['x'] }, true],
+		[
+			'public beside relations',
+			{
+				relations: [
+					{ require: [[{ relation: 'view', type: 'n', from: 'id' }]] },
+				],
+			},
+			true,
+		],
+	])('a hand-built rule: %s', (_name, extra, refused) => {
 		const schema = buildSchema('type Query { health: String! }');
 		const built = compile({ Query: { health: { public: true } } });
 		const entry = built.graphql?.['Query']?.['health'];
@@ -102,10 +116,18 @@ describe('checkPolicy', () => {
 		const hand = {
 			...built,
 			graphql: {
-				Query: { health: { ...entry, rule: { ...entry.rule, roles: [] } } },
+				Query: { health: { ...entry, rule: { ...entry.rule, ...extra } } },
 			},
 		} as typeof built;
-		expect(() => checkPolicy(hand, schema, 'refuse')).toThrow(
+		const check = () => checkPolicy(hand, schema, 'refuse');
+		if (refused) expect(check).toThrow('Query.health: is non-null');
+		else expect(check).not.toThrow();
+	});
+
+	test('a rule that only asks authenticated is not exempt', () => {
+		const schema = buildSchema('type Query { health: String! }');
+		const built = compile({ Query: { health: { authenticated: true } } });
+		expect(() => checkPolicy(built, schema, 'refuse')).toThrow(
 			'Query.health: is non-null',
 		);
 	});

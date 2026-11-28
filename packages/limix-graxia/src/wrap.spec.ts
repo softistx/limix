@@ -107,4 +107,22 @@ describe('guarded', () => {
 		await guarded(guard, at, () => 1)({}, {}, ctx, info);
 		expect(given).toBe(ctx);
 	});
+
+	test('a refusal with no context keeps its own wording rather than meet a mapRefusal', async () => {
+		const guard = makeGuard(
+			{
+				policy,
+				claims: () => claims.anon,
+				mapRefusal: () => {
+					throw new Error('mapRefusal must not run without a context');
+				},
+			},
+			fixtureSchema(),
+		);
+		await expect(
+			guarded(guard, at, () => 1)({}, {}, undefined, info),
+		).rejects.toMatchObject({
+			extensions: { code: 'auth.errors.unauthenticated', status: 401 },
+		});
+	});
 });

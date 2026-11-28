@@ -5,7 +5,7 @@ import {
 	type ServerContext,
 } from '@softistx/alxia-graphql';
 import type { ContextOf, CoreContext, GraxiaPlugin } from '@softistx/graxia';
-import { isPolicySource } from '@softistx/limix';
+import { type CompiledPolicy, isPolicySource } from '@softistx/limix';
 import {
 	guardSchema,
 	type LimixGraxiaOptions,
@@ -13,6 +13,7 @@ import {
 	type MapRefusal,
 } from '@softistx/limix-graxia';
 import { registerEndpoints } from '../endpoints';
+import { reportMismatch } from '../mismatch';
 import { checkOptions, type LimixAlxiaOptions } from '../options';
 import { outageOf } from '../outage';
 import { refusalCodeProblems } from '../setup-check';
@@ -56,6 +57,20 @@ type ProvidesContext<Provided, Required> = Provided extends Required
 			readonly schema: `the schema's resolvers read a context the app does not build: missing ${Exclude<keyof Required, keyof Provided> & string}`;
 		};
 
+/**
+ * What `fits` means for the field guard: a held policy with a rung or condition
+ * code outside `auth.errors.` does not fit (503 `policy-mismatch`, as the REST
+ * guard answers), reported once per policy for the options. Static policies are
+ * refused at setup instead.
+ */
+function codeFits(limix: LimixAlxiaOptions<never>) {
+	return (policy: CompiledPolicy): boolean => {
+		const problems = refusalCodeProblems(policy);
+		if (problems.length > 0) reportMismatch(limix, policy, problems);
+		return problems.length === 0;
+	};
+}
+
 /** What the field guard of limix-graxia takes, read off the guard's options. */
 function graxiaOptions<Ctx extends object>({
 	limix,
@@ -63,8 +78,10 @@ function graxiaOptions<Ctx extends object>({
 	nonNull,
 	statusExtension,
 }: LimixGraphqlExtras<Ctx>): LimixGraxiaOptions<ServerContext<Ctx>> {
+	const watched = outageOf(limix).watch(limix.policy);
 	return {
-		policy: outageOf(limix).watch(limix.policy),
+		policy: watched,
+		fits: codeFits(limix),
 		claims: limix.claims,
 		...(limix.relations === undefined ? {} : { relations: limix.relations }),
 		// One outage for REST and GraphQL: limix-graxia reports through the state
@@ -107,6 +124,13 @@ export function limixGraphql<
 		...rest
 	} = options;
 	checkOptions('limixGraphql()', limix);
+	const { nonNull, statusExtension } = options;
+	if (nonNull !== undefined && nonNull !== 'refuse' && nonNull !== 'allow') {
+		throw new TypeError(`limixGraphql(): \`nonNull\` is 'refuse' or 'allow'`);
+	}
+	if (statusExtension !== undefined && typeof statusExtension !== 'boolean') {
+		throw new TypeError('limixGraphql(): `statusExtension` is a boolean');
+	}
 	if (!isPolicySource(limix.policy)) {
 		const problems = refusalCodeProblems(limix.policy);
 		if (problems.length > 0) {

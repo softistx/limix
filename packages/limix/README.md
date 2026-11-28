@@ -42,8 +42,10 @@ declarations import without extensions, so `nodenext` is not supported.
 | `loadRules(path)` from `@softistx/limix/bun` | Reads a `.yaml`, `.yml` or `.json` file, then `parseRules`; refuses a repeated key and several YAML documents |
 | `definePolicy(rules, { conditions })` | Writes the document in code (it takes a `TypedRulesInput`): flat and nested keys, nested in document order, validated as `parseRules` does, returning the nested `Rules`. A typo fails to compile; once the API's operations are registered ([`Register`](docs/rules.md#typed-operations-and-names)) so does an operation the API does not have, and a role, permission or condition nobody declared. `rest` and `graphql` also take a list of blocks, each checked on its own with `satisfies RestRulesInput` / `GraphqlRulesInput` ([splitting a policy across files](docs/rules.md#splitting-a-policy-across-files)). Generate the operations with [`@softistx/limix-codegen`](../limix-codegen/docs/writing-rules.md) |
 | `compilePolicy(rules, { conditions })` | Precompiles the route and field tables into a `CompiledPolicy`. A condition is a function, or `{ check, code }` (type `ConditionEntry`) to code its refusal |
+| `isConditionEntry(value)` | Whether a value is a condition entry `compilePolicy` accepts (a function, or `{ check, code? }` with a function `check` and a non-blank `code`), for tools that list a registry's names |
 | `evaluateRest(policy, input)` | Decides a REST request, the first rule in document order whose pattern is the `route` or whose matcher takes the `path` (or the `route`) (`method`, `route` or `path`, `claims` (a `ClaimsInput`: an object, or a function read once and only when the rule needs the caller), `request`, `relations`, `info`): `{ allow: true }` or `{ allow: false, refusal }` |
 | `evaluateField(policy, input)` | The same for one GraphQL field (`type`, `field`, `claims` (a `ClaimsInput`, as above), `args`, `source`, `relations`, `info`, `root`) |
+| `opensToAll(rule)` | Whether a compiled rule is `public` and nothing else, so it never refuses and never reads the caller: for a tool that skips what cannot refuse (a non-null check, a `@needs` comparison). `public` beside `roles: []`, `permissions`, `when` or `relations`, or a rule that is only `authenticated`, is not open |
 | `explain(policy, input)` | The same evaluation, with every step, for a simulator |
 | `staticSource(policy)`, `mutableSource(initial?)`, `policySource(impl)`, `isPolicySource` | Where an evaluator gets its policy; an empty source refuses with `limix.errors.unavailable`. `mutableSource` adds `swap(policy \| null)`; `policySource` brands your own `{ current, subscribe }` |
 | `outageReporter(report)` | Logs "the source holds no policy" once per withdrawal, not once per request |
@@ -422,8 +424,9 @@ token never follows one. See [remote](docs/remote.md).
 - **Unions that grow.** A union this package outputs (`RemotePolicyErrorCode`,
   `StepKind`, `CoverageStatus`, the `kind` of a stale rule) may gain a member in
   a minor release after 1.0. Handle an unknown member (a `default` branch)
-  instead of closing the switch. `TermStep` gains an optional `code` (a failing
-  `when` condition's registered code).
+  instead of closing the switch.
+- **Optional fields grow too.** `TermStep` gains an optional `code` (a failing
+  `when` condition's registered code); read it as possibly absent.
 - **Wire values.** The package exports the values that cross a boundary: the
   refusal codes, `LIMIX_FORMAT_VERSION`, `ALGORITHMS` and `DEFAULT_TYP`, the
   `typ` a publisher writes and a reader requires. It exports no log sentence

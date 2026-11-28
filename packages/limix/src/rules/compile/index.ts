@@ -19,6 +19,7 @@ import type {
 	CompileOptions,
 } from './types';
 
+export { isConditionEntry } from './check';
 export type {
 	CompiledGraphqlEntry,
 	CompiledPolicy,

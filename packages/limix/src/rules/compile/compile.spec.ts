@@ -135,18 +135,57 @@ describe('compilePolicy', () => {
 
 		it('refuses an entry that is no function nor { check, code? }, once, naming the field', () => {
 			const check = () => true;
-			const shape = 'a condition is a function or { check, code? }';
+			const shape = 'a condition is a function or `{ check, code? }`';
 			const cases: [unknown, string][] = [
 				[{ code: 'x' }, `${shape}: \`check\` must be a function`],
 				[{ check: 1 }, `${shape}: \`check\` must be a function`],
-				[{ check, code: '' }, `${shape}: \`code\` must be a non-empty string`],
-				[{ check, code: 3 }, `${shape}: \`code\` must be a non-empty string`],
+				[{ check, code: '' }, `${shape}: \`code\` must be a non-blank string`],
+				[
+					{ check, code: '  ' },
+					`${shape}: \`code\` must be a non-blank string`,
+				],
+				[{ check, code: 3 }, `${shape}: \`code\` must be a non-blank string`],
 				['nope', shape],
 				[null, shape],
 				[{}, `${shape}: \`check\` must be a function`],
 			];
 			for (const [bad, message] of cases) {
 				expect(issuesOf(bad)).toEqual([{ path: 'conditions.gate', message }]);
+			}
+		});
+
+		it('skips an entry whose value is undefined, as if absent', () => {
+			expect(issuesOf(undefined)).toEqual([
+				{
+					path: "rest['/a'].GET.when[0]",
+					message: 'unknown condition `gate`: registered none',
+				},
+				{
+					path: 'graphql.Query.a.when[0]',
+					message: 'unknown condition `gate`: registered none',
+				},
+			]);
+			const unused = definePolicy({ limix: 1, global: { unmatched: 'deny' } });
+			expect(() =>
+				compilePolicy(unused, { conditions: { idle: undefined as never } }),
+			).not.toThrow();
+		});
+
+		it('throws a TypeError naming the condition when reading its entry throws', () => {
+			const entry = {
+				get check(): never {
+					throw new Error('boom');
+				},
+			};
+			expect(() => compileWith(entry)).toThrow(
+				/TypeError|condition "gate".*boom/,
+			);
+			try {
+				compileWith(entry);
+			} catch (error) {
+				expect(error).toBeInstanceOf(TypeError);
+				expect((error as Error).message).toContain('"gate"');
+				expect((error as Error).message).toContain('boom');
 			}
 		});
 
@@ -327,7 +366,7 @@ describe('compilePolicy', () => {
 				).toEqual([
 					{
 						path: `${termPath('/platform/settings')}.const`,
-						message: '`const` must be a non-empty string',
+						message: '`const` must be a non-blank string',
 					},
 				]);
 			}
@@ -512,5 +551,39 @@ describe('compilePolicy: a flat key', () => {
 		expect(() => compilePolicy(rules as never)).toThrow(
 			'`Query.me` is a definePolicy key; in a rules file write Query: { me: … }',
 		);
+	});
+});
+
+describe('compilePolicy: a hand-built rung', () => {
+	it('refuses a blank code, as the schema does', () => {
+		for (const code of ['', '  ']) {
+			const rules = {
+				limix: 1,
+				global: { unmatched: 'deny' },
+				rest: {
+					'/a': {
+						GET: {
+							authenticated: true,
+							relations: [
+								{ require: [[{ relation: 'view', type: 'doc' }]], code },
+							],
+						},
+					},
+				},
+				graphql: {
+					Query: {
+						a: {
+							authenticated: true,
+							relations: [
+								{ require: [[{ relation: 'view', type: 'doc' }]], code },
+							],
+						},
+					},
+				},
+			};
+			expect(() => compilePolicy(rules as never)).toThrow(
+				/relations\[0\]\.code.*non-blank/s,
+			);
+		}
 	});
 });

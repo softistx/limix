@@ -86,6 +86,41 @@ mapRefusal: (refusal) => (refusal.status === 401 ? { code: 'app.sign-in' } : und
 onMismatch: (problems) => logger.error({ problems })
 ```
 
+### `limixGraphql(): `nonNull` is 'refuse' or 'allow'`
+
+**When:** `nonNull` is given to `limixGraphql` and is neither value.
+**Why:** it says what a non-null named field does: `'refuse'` (default) rejects
+the schema at setup, `'allow'` lets a refusal null its parent.
+**Fix:**
+
+```ts
+limixGraphql(app, { schema, limix, nonNull: 'allow' })
+```
+
+### `limixGraphql(): `statusExtension` is a boolean`
+
+**When:** `statusExtension` is given to `limixGraphql` and is not `true` or `false`.
+**Why:** it only switches `extensions.status` on or off for every refused field.
+**Fix:**
+
+```ts
+limixGraphql(app, { schema, limix, statusExtension: false })
+```
+
+### `evaluateRest: the claims function must return a claims object`
+
+### `limix-graxia: `claims` must return a claims object ({ authenticated: boolean, ... })`
+
+**When:** the `claims` function of `limixGuard` (REST, the first message) or of
+`limixGraphql`'s `limix` (GraphQL, graxia's message) resolves to `undefined`,
+`null` or anything but an object.
+**Why:** a rule never runs on claims it did not get.
+**Fix:** return an object, `{}` for an anonymous caller:
+
+```ts
+claims: (ctx) => ctx.session?.claims ?? {}
+```
+
 ### `<limixGuard() | limixGraphql()>: the rules use relations; pass `relations`, a RelationChecker (janusRelations() from @softistx/limix-janus) or a function of the context returning one`
 
 **When:** a static policy has a rule with `relations` and the options have no
@@ -181,8 +216,11 @@ relations:
     code: auth.errors.not-a-viewer
 ```
 
-A policy from a source is not thrown on: it answers
-the `policy-mismatch` entry under Refusals.
+A policy from a source is not thrown on: the REST guard answers
+the `policy-mismatch` entry under Refusals, and `limixGraphql`'s field guard
+answers 503 `policy-mismatch` the same way, until a valid policy is swapped in.
+`onMismatch` (else `console.error`) hears it once per policy, even with
+`limixGuard` and `limixGraphql` on one options object.
 
 ### `<limixGuard() | limixGraphql()>: the policy does not fit:` `- <where>: the condition "<name>"'s code "<code>" is outside `auth.errors.`, ...`
 
@@ -210,7 +248,7 @@ compilePolicy(rules, {
 
 - `unmatched-rule`: a typo in the rule, or a route that was removed (the same check the guard makes on the first request). A rule for method `*` is shown as `* /admin/*` and is taken by a route of any method.
 - `rung-code`, `<where>: the relation rung's code "<code>" is outside `auth.errors.` ...`: as above.
-- `condition-code`, `<where>: the condition "<name>"'s code "<code>" is outside `auth.errors.` ...`: see the entry below.
+- `condition-code`, `<where>: the condition "<name>"'s code "<code>" is outside `auth.errors.` ...`: see the entry above.
 
 **Why:** the rule judges nothing, or a refusal would not be read.
 **Fix:** correct the pattern (`/files/*path`, `/notes/:id`) or the route, then

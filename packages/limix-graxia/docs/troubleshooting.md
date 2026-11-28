@@ -154,9 +154,10 @@ claims: async (ctx) => (await verify(ctx.request)) ?? { authenticated: false }
 ### `auth.errors.unauthenticated`, `auth.errors.forbidden`, `auth.errors.not-found`
 
 **When:** a field's rule refuses the caller. `extensions.status` is 401, 403
-and 404, and a refused top-level field also asks for that HTTP status.
-**Why:** the claims do not meet the rule: not signed in, or a role, permission
-or relation is missing. A root field with no rule is refused too under
+and 404 (unless `statusExtension: false`), and a refused top-level field also
+asks for that HTTP status.
+**Why:** the claims do not meet the rule: not signed in, or a role, permission,
+relation or `when` condition is missing or fails. A root field with no rule is refused too under
 `unmatched: deny`.
 **Fix:** check the claims your `claims` option returns (a missing `scope`
 makes every permission fail), the rule, and the
@@ -185,7 +186,9 @@ that is not an object type, on a field the type lacks, or on a Subscription
 field with a relation whose `from` reads `source.` (a subscription starts with
 no source). A source is never
 checked when a policy is swapped in, so the guard checks each policy it holds,
-once, and fails closed rather than leave that rule unenforced.
+once, and fails closed rather than leave that rule unenforced. The `fits`
+option adds a check of your own (limix-alxia's `limixGraphql` uses it for a
+refusal code its host cannot read): a policy it rejects answers the same way.
 **Fix:** correct the rules file and swap it in; the next call is served. To
 find the line before deploy, check the file against the schema in a spec with
 a static policy, which lists each problem:

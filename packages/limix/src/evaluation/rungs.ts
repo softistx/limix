@@ -1,4 +1,9 @@
 import type { ConditionContext } from '../rules';
+import {
+	CONST_AND_FROM_NOTE,
+	CONST_EMPTY_NOTE,
+	nonBlank,
+} from '../rules/hints';
 import type { Claims, Subject } from './claims';
 import { readIds } from './ids';
 import {
@@ -83,9 +88,7 @@ async function runRung(
 			const ids =
 				term.const === undefined
 					? readIds(env.roots, from)
-					: term.from === undefined &&
-							typeof term.const === 'string' &&
-							/\S/.test(term.const)
+					: term.from === undefined && nonBlank(term.const)
 						? [term.const]
 						: [];
 			const start = queries.length;
@@ -119,8 +122,8 @@ async function runRung(
 				count === 0
 					? term.const !== undefined
 						? term.from === undefined
-							? 'the `const` is not a non-empty string'
-							: '`const` and `from` are exclusive'
+							? CONST_EMPTY_NOTE
+							: CONST_AND_FROM_NOTE
 						: `\`${from}\` resolved no object id`
 					: undefined,
 		})),

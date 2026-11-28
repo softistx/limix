@@ -22,7 +22,10 @@ export interface RefusalAt {
 export interface RefusalAnswer {
 	code?: string;
 	message?: string;
+	/** An HTTP error status, 400 to 599; anything else throws. */
 	status?: number;
+	/** Replaces the refusal's `params` (`{}` leaves an empty object); `null` drops them from `extensions`. */
+	params?: Record<string, unknown> | null;
 }
 
 /**
@@ -49,6 +52,13 @@ export interface LimixGraxiaOptions<Ctx extends object = Empty> {
 	nonNull?: 'refuse' | 'allow';
 	/** `false` leaves `extensions.status` off every refusal (`code`, `params` and a top-level field's `http.status` stay, so the HTTP status is unchanged); default `true`. */
 	statusExtension?: boolean;
+	/**
+	 * An extra fit check on a policy a source holds, beyond the schema check: a
+	 * held policy it rejects is answered 503 `policy-mismatch`, as one that does
+	 * not fit the schema is. Called once per held policy (its verdict is kept),
+	 * for a source only: a static policy is yours to check before `guardSchema`.
+	 */
+	fits?: (policy: CompiledPolicy) => boolean;
 	/** Called once each time a policy source stops holding a policy. */
 	onUnavailable?: () => void;
 }
@@ -89,6 +99,9 @@ export function checkOptions(
 	const { nonNull } = options;
 	if (nonNull !== undefined && nonNull !== 'refuse' && nonNull !== 'allow') {
 		throw new TypeError(`${caller}: \`nonNull\` is 'refuse' or 'allow'`);
+	}
+	if (options.fits !== undefined && typeof options.fits !== 'function') {
+		throw new TypeError(`${caller}: \`fits\` is a function`);
 	}
 	const { statusExtension } = options;
 	if (statusExtension !== undefined && typeof statusExtension !== 'boolean') {

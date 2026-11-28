@@ -27,6 +27,8 @@ export interface RefusalAnswer {
 	code?: string;
 	status?: ErrorStatus;
 	detail?: string;
+	/** Replaces the refusal's `params`; `null` drops them from the answer. */
+	params?: Record<string, unknown> | null;
 }
 
 /** Rewords a refusal (a limix one, or one the claims function threw, a `TenancyError`). */

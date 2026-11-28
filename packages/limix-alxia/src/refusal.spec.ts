@@ -129,4 +129,31 @@ describe('answer', () => {
 		);
 		expect(res.status).toBe(500);
 	});
+
+	test('mapRefusal params: null drops the refusal params, an object replaces them, in both formats', async () => {
+		const condition = new LimixRefusal('auth.errors.forbidden', 403, {
+			condition: 'isOwner',
+		});
+		const bodyOf = async (
+			format: 'json' | 'problem',
+			map: MapRefusal<object>,
+		) => (await get(appAnswering(format, condition, map))).json();
+		expect(await bodyOf('json', () => ({ params: null }))).toEqual({
+			code: 'auth.errors.forbidden',
+		});
+		expect(await bodyOf('json', () => ({ params: { a: 1 } }))).toEqual({
+			code: 'auth.errors.forbidden',
+			params: { a: 1 },
+		});
+		expect(await bodyOf('json', () => ({ code: 'x' }))).toEqual({
+			code: 'x',
+			params: { condition: 'isOwner' },
+		});
+		expect(
+			await bodyOf('problem', () => ({ params: null })),
+		).not.toHaveProperty('params');
+		expect(await bodyOf('problem', () => ({ params: { a: 1 } }))).toMatchObject(
+			{ params: { a: 1 } },
+		);
+	});
 });

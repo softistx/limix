@@ -119,4 +119,26 @@ describe('checkNeeds', () => {
 	it('ignores introspection and fields with neither side', () => {
 		expect(kinds(`type Query { a: String }`, {})).toEqual([]);
 	});
+
+	it('treats a hand-built public rule that names permissions as enforcing them', () => {
+		// `compilePolicy` refuses `public` beside `permissions`; a hand-built
+		// policy does not, and `opensToAll` says it is not open.
+		const built = compiled({
+			graphql: { Query: { a: { permissions: [['x']] } } },
+		});
+		const entry = built.graphql?.['Query']?.['a'];
+		if (!entry) throw new Error('expected an entry');
+		const forged = {
+			...built,
+			graphql: {
+				Query: {
+					a: { ...entry, rule: { public: true, permissions: [['x']] } },
+				},
+			},
+		} as never;
+		const schema = schemaOf(`type Query { a: String @needs(permission: "x") }`);
+		expect(checkNeeds(forged, schema)).toEqual([]);
+		const other = schemaOf(`type Query { a: String @needs(permission: "y") }`);
+		expect(checkNeeds(forged, other).map((i) => i.kind)).not.toEqual([]);
+	});
 });

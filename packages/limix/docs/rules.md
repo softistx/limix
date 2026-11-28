@@ -136,7 +136,8 @@ Any other top-level key throws.
 - `unmatched` (required): `allow` or `deny`. What a REST path, or a GraphQL root
   field, that no rule names is answered. `deny` makes the file the exhaustive
   list of what the service exposes. It is required so that leaving a door open
-  is written down.
+  is written down. Only `allow` opens: any other value, a hand-built policy's
+  typo included, denies.
 - `basePath`: a prefix put before every REST pattern, e.g. `/api`.
 
 ### REST rules
@@ -327,7 +328,8 @@ graphql:
   appears, a list of notes included. It is evaluated once for each field the
   request selects, so it costs one evaluation per field and per object.
 - With `@softistx/limix-graxia`, a static policy under `nonNull: 'refuse'`
-  refuses a wildcard that covers a non-null field; see its
+  refuses a wildcard that covers a non-null field, unless the wildcard is
+  `public` and nothing else (it never refuses); see its
   [guide](https://github.com/softistx/limix/blob/develop/packages/limix-graxia/docs/graphql.md#the-non-null-rule).
 
 ## Terms of a rule
@@ -378,7 +380,7 @@ of rungs, checked in order; the first that fails denies. Each rung has:
   hold `relation` on an object of `type`, whose id is read from `from` or, for
   a singleton, named by `const`.
 - `onDeny`: `NOT_FOUND` (the default) or `FORBIDDEN`.
-- `code`: the refusal's code, in place of the default one of the answer
+- `code`: the refusal's code (a non-blank string), in place of the default one of the answer
   (`auth.errors.not-found`, `auth.errors.forbidden`). Put a custom code under
   `auth.errors.`: `@softistx/alxia-access` reads no other prefix (but
   `tenancy.errors.`).
@@ -496,7 +498,7 @@ A failing condition answers 403 with its `code`, or `auth.errors.forbidden` when
 it has none, and `params: { condition: '<name>' }` either way, so a host can word
 the refusal by condition. The code never changes the decision or the status. A
 condition that throws, or answers anything but `true`, denies with the same code.
-An entry that is neither a function nor `{ check: function, code?: non-empty
+An entry that is neither a function nor `{ check: function, code?: non-blank
 string }` throws a `RulesError` at `compilePolicy` (path `conditions.<name>`). A
 host that reads refusals by `auth.errors.` (an alxia host) keeps the code under
 that prefix; `@softistx/limix-alxia` refuses a static policy whose condition

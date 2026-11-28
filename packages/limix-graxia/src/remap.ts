@@ -1,7 +1,7 @@
 import { isLimixRefusal } from '@softistx/limix';
 import { GraphQLError } from 'graphql';
 import type { MapRefusal } from './options';
-import { type RefusalErrorOptions, refusalError } from './refusal';
+import { buildRefusalError } from './refusal';
 
 /** The errors this module made, so a result that passes two hooks is converted once. */
 const made = new WeakSet<GraphQLError>();
@@ -13,30 +13,28 @@ function fieldOf(error: GraphQLError): string {
 	return typeof last === 'string' ? last : '';
 }
 
+/** What `remapPayload` takes: the plugin's `mapRefusal` with the context of the operation it belongs to. */
+export interface RemapOptions {
+	mapRefusal?: MapRefusal<never> | undefined;
+	ctx?: unknown;
+	statusExtension?: boolean | undefined;
+}
+
 /**
  * A refusal a resolver threw, as the error `guardSchema` would have made, at the same place.
  * A result's error carries the field's name and path but not its parent type, so
  * `mapRefusal` sees `at.type === ''` for these.
  */
-function converted(
-	error: unknown,
-	mapRefusal: MapRefusal<never> | undefined,
-	ctx: unknown,
-	statusExtension: boolean | undefined,
-): unknown {
+function converted(error: unknown, options: RemapOptions): unknown {
 	if (!(error instanceof GraphQLError) || made.has(error)) return error;
 	const refusal = error.originalError;
 	if (!isLimixRefusal(refusal)) return error;
 	const top = error.path?.length === 1;
-	// The plugin's `mapRefusal` and `ctx` are the options' own and its context,
-	// so the pair holds; the plugin cannot say so to the type.
-	const fresh = refusalError<object>(refusal, {
-		mapRefusal,
+	const fresh = buildRefusalError(refusal, {
+		...options,
 		at: { type: '', field: fieldOf(error), root: top },
 		topLevel: top,
-		statusExtension,
-		ctx,
-	} as RefusalErrorOptions<object>);
+	});
 	const out = new GraphQLError(fresh.message, {
 		nodes: error.nodes,
 		path: error.path,
@@ -58,24 +56,15 @@ function each(list: unknown, convert: (item: unknown) => unknown): unknown {
  * `incremental` and `completed` entry. Returns the value itself when nothing
  * changed; a stream or a non-result is left alone.
  */
-export function remapPayload<T>(
-	value: T,
-	mapRefusal?: MapRefusal<never>,
-	ctx?: unknown,
-	statusExtension?: boolean,
-): T {
+export function remapPayload<T>(value: T, options: RemapOptions = {}): T {
 	if (typeof value !== 'object' || value === null) return value;
 	if (Symbol.asyncIterator in value) return value;
 	const record = value as Record<string, unknown>;
 	const out: Record<string, unknown> = {};
-	const errors = each(record['errors'], (e) =>
-		converted(e, mapRefusal, ctx, statusExtension),
-	);
+	const errors = each(record['errors'], (e) => converted(e, options));
 	if (errors !== record['errors']) out['errors'] = errors;
 	for (const key of ['incremental', 'completed']) {
-		const entries = each(record[key], (entry) =>
-			remapPayload(entry, mapRefusal, ctx, statusExtension),
-		);
+		const entries = each(record[key], (entry) => remapPayload(entry, options));
 		if (entries !== record[key]) out[key] = entries;
 	}
 	return Object.keys(out).length > 0 ? ({ ...record, ...out } as T) : value;

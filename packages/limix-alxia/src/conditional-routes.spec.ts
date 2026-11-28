@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { alxia } from '@softistx/alxia';
 import { compilePolicy, definePolicy } from '@softistx/limix';
 import { coverage } from '@softistx/limix/coverage';
+import type { Mounted } from '../examples/conditional-routes';
 import { call } from './app.fixtures';
 import { limixGuard } from './guard';
 import { fencesOf } from './guide.fixtures';
@@ -13,7 +14,6 @@ const EXAMPLE = new URL('../examples/conditional-routes.ts', import.meta.url);
 const MARKER = 'checked: conditional-routes.ts';
 
 const { appFor, restRulesFor } = await import(EXAMPLE.href);
-type Mounted = { oauth: boolean; admin: boolean };
 
 const policyFor = (mounted: Mounted) =>
 	compilePolicy(

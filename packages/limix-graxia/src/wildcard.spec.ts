@@ -126,7 +126,7 @@ describe('checkPolicy with Type.*', () => {
 		const nullable = buildSchema('type Query { a: String b: String }');
 		expect(() =>
 			checkPolicy(
-				policyOf({ 'Query.*': { public: true } }),
+				policyOf({ 'Query.*': { authenticated: true } }),
 				nullable,
 				'refuse',
 			),

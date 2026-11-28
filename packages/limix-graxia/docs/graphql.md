@@ -63,9 +63,10 @@ A bare `LimixGraxiaOptions` means a context that reads nothing.
 | `policy` | `CompiledPolicy \| PolicySource` | required | The rules. A compiled policy is fixed and checked against the schema at setup; a [source](https://github.com/softistx/limix/blob/develop/packages/limix/docs/remote.md) (`mutableSource`, the remote client) is read on every call, may hold none, and has each policy it holds checked against the schema once (see [a policy that does not fit](#a-policy-that-does-not-fit-the-schema)) |
 | `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling. Read once per operation with the plugin, once per governed field without it, and only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`; see [claims](#claims-through-the-graxia-context-option)); must return an object |
 | `relations` | `RelationChecker \| (ctx) => RelationChecker` | none | Answers the rules' relation checks, for instance `janusRelations()` of `@softistx/limix-janus`. A function of the context is called once per operation with the plugin, once per governed field without it. A static policy whose rules use relations throws at setup without it |
-| `mapRefusal` | `(refusal, at, ctx) => { code?, message?, status? } \| undefined` | none | Rewords a refusal's code, message or status; `ctx` is the context of the operation the refusal belongs to. Return `undefined` to keep it |
+| `mapRefusal` | `(refusal, at, ctx) => { code?, message?, status?, params? } \| undefined` | none | Rewords a refusal's code, message, status or params; `ctx` is the context of the operation the refusal belongs to. Return `undefined` to keep it |
 | `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | What a static policy does with a named non-null field, see [the non-null rule](#the-non-null-rule) |
 | `statusExtension` | `boolean` | `true` | `false` leaves `extensions.status` off every refusal, for an API whose clients expect only the other extensions; see [Refusals and their extensions](#refusals-and-their-extensions). Anything but a boolean throws at setup |
+| `fits` | `(policy: CompiledPolicy) => boolean` | none | An extra check on each policy a source holds, beyond the schema check: one it rejects answers 503 `policy-mismatch`. Judged once per held policy; for a source only, a static policy is yours to check. Anything but a function throws at setup |
 | `onUnavailable` | `() => void` | none | Called once each time a policy source stops holding a policy |
 
 ## Claims through the graxia `context` option
@@ -227,6 +228,18 @@ const byCondition: MapRefusal = (refusal) =>
     : undefined
 ```
 
+A `params` in the answer replaces the refusal's (an object, `{}` included), and
+`params: null` leaves `extensions.params` off, so a client never sees a
+condition's name:
+
+```ts
+const hideCondition: MapRefusal = (refusal) =>
+  refusal.params['condition'] === undefined ? undefined : { params: null }
+```
+
+A `status` outside 400 to 599 (or not an integer) is a mistake of the host:
+`mapRefusal` then throws a `TypeError`.
+
 `mapRefusal` also gets the context of the operation as its third argument, so
 a refusal can be worded for the caller, in their language for instance. It is
 always the context of the operation the refusal belongs to: two operations in
@@ -257,13 +270,13 @@ operation's context.
 
 ```ts
 interface RefusalAt { type: string; field: string; root?: boolean }
-interface RefusalAnswer { code?: string; message?: string; status?: number }
+interface RefusalAnswer { code?: string; message?: string; status?: number /* 400–599 */; params?: Record<string, unknown> | null }
 ```
 
 `at.type` is `''` for a refusal a resolver threw itself (below): a result's
 error carries the field and its path but not its parent type.
 
-`refusalError<Ctx>(refusal, { mapRefusal?, ctx?, at?, topLevel? })` builds the same error
+`refusalError<Ctx>(refusal, { mapRefusal?, ctx?, at?, topLevel?, statusExtension? })` builds the same error
 (`RefusalErrorOptions<Ctx>`: a `mapRefusal` comes with the `ctx` it gets, of the same type);
 `topLevel` says whether it sits at the top of the operation (it asks for the
 `http` status) and defaults to `at.root`; `ctx` is handed to `mapRefusal` as its
@@ -338,15 +351,16 @@ throws at setup for any named non-null field, with a message naming the field
 and both cures: make it nullable, or pass `nonNull: 'allow'` when the null
 parent is what you want.
 
+```ts
+guardSchema(schema, { ...options, nonNull: 'allow' })
+```
+
 A `public: true` rule is exempt: a static public rule never refuses, so a
 public `health: String!` root field passes under `'refuse'` and the check keeps
 guarding every other non-null field. The exemption covers a rule that is
 `public` and nothing else; a hand-built rule with `roles`, `permissions`, `when`
-or `relations` beside `public` can still refuse and is checked.
-
-```ts
-guardSchema(schema, { ...options, nonNull: 'allow' })
-```
+or `relations` beside `public` can still refuse and is checked, and a rule that
+only asks `authenticated` is not `public`, so it is checked too.
 
 A `Type.*` rule (the field `*` of a type, `'Note.*'` in `definePolicy`) covers every field of the type that has no rule of its own, so
 the same rule applies to every non-null field it covers: the message names the

@@ -1,4 +1,4 @@
-import type { CompiledPolicy } from '@softistx/limix';
+import { type CompiledPolicy, opensToAll } from '@softistx/limix';
 import { GraphQLNonNull, GraphQLObjectType, type GraphQLSchema } from 'graphql';
 import { entryOf } from './governs';
 
@@ -8,23 +8,6 @@ const readsSource = (policy: CompiledPolicy, type: string, field: string) =>
 			all.some((term) => term.from?.startsWith('source.')),
 		),
 	) === true;
-
-/**
- * A rule that is `public` and nothing else never refuses, so the non-null check
- * has nothing to guard there. The same predicate as the public shortcut of
- * `@softistx/limix`'s rule evaluation: a hand-built `roles: []` refuses everyone
- * and is not exempt.
- */
-const opensToAll = (policy: CompiledPolicy, type: string, field: string) => {
-	const rule = entryOf(policy, type, field)?.rule;
-	return (
-		rule?.public === true &&
-		!rule.roles &&
-		!rule.permissions &&
-		!rule.when?.length &&
-		!rule.relations?.length
-	);
-};
 
 /**
  * What a static policy cannot get right against this schema, before any request:
@@ -58,7 +41,7 @@ export function checkPolicy(
 					if (
 						nonNull === 'refuse' &&
 						covered.type instanceof GraphQLNonNull &&
-						!opensToAll(policy, typeName, '*')
+						!opensToAll(entryOf(policy, typeName, '*')?.rule)
 					) {
 						problems.push(
 							`${typeName}.*: covers ${typeName}.${covered.name}, which is non-null, so a refusal would null its parent; make it nullable, or pass \`nonNull: 'allow'\``,
@@ -72,7 +55,7 @@ export function checkPolicy(
 				} else if (
 					nonNull === 'refuse' &&
 					found.type instanceof GraphQLNonNull &&
-					!opensToAll(policy, typeName, field)
+					!opensToAll(entryOf(policy, typeName, field)?.rule)
 				) {
 					problems.push(
 						`${typeName}.${field}: is non-null, so a refusal would null its parent; make it nullable, or pass \`nonNull: 'allow'\``,

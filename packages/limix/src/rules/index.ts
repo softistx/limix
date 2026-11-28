@@ -7,7 +7,7 @@ export type {
 	ConditionContext,
 	ConditionEntry,
 } from './compile';
-export { compilePolicy } from './compile';
+export { compilePolicy, isConditionEntry } from './compile';
 export { type DefinePolicyOptions, definePolicy } from './define';
 export { RulesError, type RulesIssue } from './error';
 export { parseRules } from './parse';

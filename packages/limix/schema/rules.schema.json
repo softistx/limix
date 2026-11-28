@@ -344,7 +344,8 @@
 			"enum": ["NOT_FOUND", "FORBIDDEN"]
 		},
 		"__schema31": {
-			"type": "string"
+			"type": "string",
+			"pattern": "\\S"
 		},
 		"__schema32": {
 			"allOf": [
@@ -566,7 +567,8 @@
 			"enum": ["NOT_FOUND", "FORBIDDEN"]
 		},
 		"__schema55": {
-			"type": "string"
+			"type": "string",
+			"pattern": "\\S"
 		}
 	},
 	"patternProperties": {

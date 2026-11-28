@@ -247,4 +247,76 @@ describe('limixGraphql, setup', () => {
 			}),
 		).toThrow(/does not fit the schema/);
 	});
+
+	const badCode = () =>
+		compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				graphql: { Query: { open: { when: ['gate'] } } },
+			}),
+			{ conditions: { gate: { check: () => true, code: 'app.x' } } },
+		);
+
+	test('a source whose policy holds a condition code outside auth.errors. answers 503 policy-mismatch, and recovers when a valid policy is swapped in', async () => {
+		const source = mutableSource(badCode());
+		const app = alxia();
+		const heard: (readonly string[])[] = [];
+		limixGraphql(app, {
+			schema: schema(),
+			limix: {
+				policy: source,
+				claims: whoOf,
+				app,
+				onMismatch: (problems) => heard.push(problems),
+			},
+		});
+		const refused = await query(app, '{ open }', 'reader');
+		expect(refused.status).toBe(503);
+		expect((await refused.json()).errors[0].extensions.params).toEqual({
+			reason: 'policy-mismatch',
+		});
+		await query(app, '{ open }', 'reader');
+		expect(heard).toHaveLength(1);
+		source.swap(gqlPolicy);
+		const back = await query(app, '{ open }', 'reader');
+		expect([back.status, await back.json()]).toEqual([
+			200,
+			{ data: { open: 'open' } },
+		]);
+	});
+
+	test('REST and GraphQL on one options object report a bad policy once', async () => {
+		const source = mutableSource(badCode());
+		const app = alxia();
+		const heard: (readonly string[])[] = [];
+		const limix = {
+			policy: source,
+			claims: whoOf,
+			app,
+			onMismatch: (problems: readonly string[]) => heard.push(problems),
+		};
+		app.use(limixGuard(limix));
+		app.get('/open', ok);
+		limixGraphql(app, { schema: schema(), limix });
+		expect((await query(app, '{ open }', 'reader')).status).toBe(503);
+		expect((await call(app, '/open', { who: 'reader' })).status).toBe(503);
+		expect((await query(app, '{ open }', 'reader')).status).toBe(503);
+		expect(heard).toHaveLength(1);
+	});
+
+	test('a bad nonNull or statusExtension is refused with the limixGraphql() prefix', () => {
+		const app = alxia();
+		const limix = { policy: gqlPolicy, claims: whoOf, app };
+		expect(() =>
+			limixGraphql(app, { schema: schema(), limix, nonNull: 'maybe' as never }),
+		).toThrow("limixGraphql(): `nonNull` is 'refuse' or 'allow'");
+		expect(() =>
+			limixGraphql(app, {
+				schema: schema(),
+				limix,
+				statusExtension: 'no' as never,
+			}),
+		).toThrow('limixGraphql(): `statusExtension` is a boolean');
+	});
 });

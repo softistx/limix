@@ -109,9 +109,9 @@ Declared divergences from janus:
   no longer reports `redis` or `postgres`: limix has no database.
 - No plugin machinery (`plugins/`, `plugin-index.ts`, `plugin-manifests.spec.ts`):
   limix is not a plugin marketplace.
-- No `check:type-counts` step: the type tests (`@ts-expect-error` cases in
-  `define.spec.ts`) are few enough to read; the count tooling comes back if they
-  grow.
+- No `check:type-counts` step: the type tests (about 106 `@ts-expect-error`
+  cases over 19 spec files, `register.spec.ts` the largest) are read in review; the
+  count tooling comes back if they grow.
 - No peer-floor tooling (`run-on-peer-floor`, `run-in-floor-project`,
   `newest-peers`, `test-retry`) and no `nightly.yml`: the floor matrices exist
   for packages with many peers and drivers.
@@ -138,7 +138,9 @@ Declared divergences from janus:
   It takes no `@softistx/alxia-access` or `@softistx/alxia-tenancy` dependency:
   it reads the shape of their refusals (a string `code` under `auth.errors.` or
   `tenancy.errors.` and a numeric `status`) and gets the tenant through the
-  host's `claims(ctx)`.
+  host's `claims(ctx)`, which a route reads only when its rule needs the
+  caller: never on a `public` route, nor under `unmatched: allow`, so a
+  tenant-scoped rule behind a public one does not see it.
 - No `nxgt-versions.yml` or `check-nxgt-versions.ts`: limix depends on no
   `@nxgt` package.
 - `biome.json` turns off `useLiteralKeys` only, which the scripts need under
@@ -189,6 +191,7 @@ Deliberate duplication:
 | `cli/run.ts`, `cli/io.ts` of `limix-codegen` | `packages/limix-publish/src/cli/{run,io}.ts` | The same shape (`run(argv, io)` returning an exit code, a fake-able `Io`, `UsageError`), but each package owns its commands and its error classes. Extract a shared CLI helper into `@softistx/limix` when a third CLI needs it. |
 | `METHODS` of `limix-codegen/src/order.ts` | `zMethods` in `packages/limix/src/rules/rest.ts` | The order a generated union and a starter file list methods in; core exports no list of its own. Export it from core when a second package needs it. |
 | `close-released-issues.ts`, `-lib.ts`, `-git.ts` and their spec | `scripts/close-released-issues*.ts` | Byte copies of softistx/plugins `plugins/nxgt-base/scripts/issues/release/`: re-copy, never edit. The 1,165-line spec is not split for that reason. |
+| The conditional-routes fence of `docs/alxia.md` | `packages/limix-alxia/examples/conditional-routes.ts` | A byte copy of the example (marker `checked: conditional-routes.ts`) that `conditional-routes.spec.ts` holds: edit the file, then paste it. |
 
 Imports carry no extension; consumers resolve as a bundler does
 (`"moduleResolution": "bundler"`).

@@ -19,6 +19,26 @@ export function policyOf(
 	});
 }
 
+/**
+ * A copy of a compiled policy whose first GET route (and its `Query.a` entry,
+ * when it has one) holds a relation rung requiring `term`: forges a term that
+ * `compilePolicy` would refuse.
+ */
+export function forgeTerm(
+	compiled: ReturnType<typeof policyOf>,
+	term: object,
+): never {
+	const route = compiled.restRoutesByMethod.get('GET')?.[0];
+	if (!route) throw new Error('expected a GET route');
+	const rule = { relations: [{ require: [[term]] }] };
+	const entry = compiled.graphql?.['Query']?.['a'];
+	return {
+		...compiled,
+		restRoutesByMethod: new Map([['GET', [{ ...route, rule }]]]),
+		...(entry && { graphql: { Query: { a: { ...entry, rule } } } }),
+	} as never;
+}
+
 export const anonymous: Claims = { authenticated: false };
 
 export const user = (extra: Partial<Claims> = {}): Claims => ({
