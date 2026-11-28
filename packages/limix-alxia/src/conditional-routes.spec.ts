@@ -13,7 +13,7 @@ const EXAMPLE = new URL('../examples/conditional-routes.ts', import.meta.url);
 const MARKER = 'checked: conditional-routes.ts';
 
 const { appFor, restRulesFor } = await import(EXAMPLE.href);
-type Mounted = { oauth: boolean; console: boolean };
+type Mounted = { oauth: boolean; admin: boolean };
 
 const policyFor = (mounted: Mounted) =>
 	compilePolicy(
@@ -24,7 +24,7 @@ const policyFor = (mounted: Mounted) =>
 		}),
 	);
 const combinations: Mounted[] = [false, true].flatMap((oauth) =>
-	[false, true].map((console) => ({ oauth, console })),
+	[false, true].map((admin) => ({ oauth, admin })),
 );
 
 describe('the "Routes mounted conditionally" guide', () => {
@@ -51,7 +51,7 @@ describe('the "Routes mounted conditionally" guide', () => {
 
 describe('rules built from the mounting flags', () => {
 	for (const mounted of combinations) {
-		test(`oauth ${mounted.oauth}, console ${mounted.console}: no issue, nothing uncovered`, () => {
+		test(`oauth ${mounted.oauth}, admin ${mounted.admin}: no issue, nothing uncovered`, () => {
 			const app = appFor(mounted);
 			const policy = policyFor(mounted);
 			expect(checkRoutes(policy, app)).toEqual([]);
@@ -60,8 +60,8 @@ describe('rules built from the mounting flags', () => {
 	}
 
 	test('the all-flags rules on an app without oauth: one unmatched-rule issue and a 503', async () => {
-		const all = { oauth: true, console: true };
-		const without = { oauth: false, console: true };
+		const all = { oauth: true, admin: true };
+		const without = { oauth: false, admin: true };
 		const app = alxia();
 		app.use(
 			limixGuard({

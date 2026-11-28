@@ -566,7 +566,7 @@ import { limixGuard } from '@softistx/limix-alxia';
 
 export interface Mounted {
 	oauth: boolean;
-	console: boolean;
+	admin: boolean;
 }
 
 /** The REST rules of the routes `appFor` mounts for the same flags, and no others. */
@@ -574,7 +574,7 @@ export function restRulesFor(mounted: Mounted): RestRulesInput {
 	return {
 		'/health': { GET: { public: true } },
 		...(mounted.oauth && { '/oauth/token': { POST: { public: true } } }),
-		...(mounted.console && {
+		...(mounted.admin && {
 			'/console/*path': { GET: { roles: [['admin']] } },
 		}),
 	};
@@ -599,16 +599,16 @@ export function appFor(mounted: Mounted) {
 	);
 	app.get('/health', ({ reply }) => reply(200, { ok: true }));
 	if (mounted.oauth) app.post('/oauth/token', ({ reply }) => reply(200, {}));
-	if (mounted.console) app.get('/console/*', ({ reply }) => reply(200, {}));
+	if (mounted.admin) app.get('/console/*', ({ reply }) => reply(200, {}));
 	return app;
 }
 ```
 
 Keep `unmatched: 'deny'`: if the flags that build the rules and the flags that
-mount the routes ever drift, a mounted route with no rule is refused instead of
-falling to `unmatched`, which `allow` leaves open.
+mount the routes ever drift, a mounted route with no rule falls to `unmatched`,
+which `deny` refuses and `allow` would leave open.
 
-Pin it in a spec by running `checkRoutes` over every combination of the flags.
+Pin it in a spec (a sketch; adapt the imports) by running `checkRoutes` over every combination of the flags.
 Each one returns no issue, and `coverage` finds nothing uncovered:
 
 ```ts
@@ -619,9 +619,9 @@ import { alxiaOperations, checkRoutes } from '@softistx/limix-alxia'
 import { appFor, restRulesFor } from './conditional-routes'
 
 for (const oauth of [false, true]) {
-  for (const console of [false, true]) {
-    test(`oauth ${oauth}, console ${console}`, () => {
-      const mounted = { oauth, console }
+  for (const admin of [false, true]) {
+    test(`oauth ${oauth}, admin ${admin}`, () => {
+      const mounted = { oauth, admin }
       const app = appFor(mounted)
       const policy = compilePolicy(
         definePolicy({
@@ -637,8 +637,8 @@ for (const oauth of [false, true]) {
 }
 ```
 
-A downgrade of `unmatched-rule` to a warning, so that a rule for an absent route
-is tolerated, is not offered: build the rules from the flags instead.
+There is no way to tolerate a rule for a route that is not mounted: build the
+rules from the same flags as the routes.
 
 ## GraphQL
 

@@ -8,7 +8,7 @@ import { limixGuard } from '@softistx/limix-alxia';
 
 export interface Mounted {
 	oauth: boolean;
-	console: boolean;
+	admin: boolean;
 }
 
 /** The REST rules of the routes `appFor` mounts for the same flags, and no others. */
@@ -16,7 +16,7 @@ export function restRulesFor(mounted: Mounted): RestRulesInput {
 	return {
 		'/health': { GET: { public: true } },
 		...(mounted.oauth && { '/oauth/token': { POST: { public: true } } }),
-		...(mounted.console && {
+		...(mounted.admin && {
 			'/console/*path': { GET: { roles: [['admin']] } },
 		}),
 	};
@@ -41,6 +41,6 @@ export function appFor(mounted: Mounted) {
 	);
 	app.get('/health', ({ reply }) => reply(200, { ok: true }));
 	if (mounted.oauth) app.post('/oauth/token', ({ reply }) => reply(200, {}));
-	if (mounted.console) app.get('/console/*', ({ reply }) => reply(200, {}));
+	if (mounted.admin) app.get('/console/*', ({ reply }) => reply(200, {}));
 	return app;
 }
