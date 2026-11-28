@@ -545,6 +545,101 @@ interface RouteIssue {
 
 `path` is the rule key or route label, unlike `NeedsIssue.path` of limix-graxia, which is a place in the rules file. The list grows with new checks: switch on `kind` with a default branch.
 
+### Routes mounted conditionally
+
+A REST rule that no route of the app takes answers 503 `policy-mismatch` for
+every request: it is the guard's typo check, and it also fires for a route the
+app leaves out on purpose, such as one mounted only behind a feature flag or a
+deployment option. Do not keep a rule for a route that may be absent. Build the
+rules and mount the routes from the same flags, so a rule exists only where its
+route does:
+
+<!-- checked: conditional-routes.ts -->
+```ts
+import { alxia } from '@softistx/alxia';
+import {
+	compilePolicy,
+	definePolicy,
+	type RestRulesInput,
+} from '@softistx/limix';
+import { limixGuard } from '@softistx/limix-alxia';
+
+export interface Mounted {
+	oauth: boolean;
+	console: boolean;
+}
+
+/** The REST rules of the routes `appFor` mounts for the same flags, and no others. */
+export function restRulesFor(mounted: Mounted): RestRulesInput {
+	return {
+		'/health': { GET: { public: true } },
+		...(mounted.oauth && { '/oauth/token': { POST: { public: true } } }),
+		...(mounted.console && {
+			'/console/*path': { GET: { roles: [['admin']] } },
+		}),
+	};
+}
+
+export function appFor(mounted: Mounted) {
+	const app = alxia();
+	const policy = compilePolicy(
+		definePolicy({
+			limix: 1,
+			global: { unmatched: 'deny' },
+			rest: restRulesFor(mounted),
+		}),
+	);
+	// stand-in: read the roles from your verified token, never from a client header
+	app.use(
+		limixGuard({
+			policy,
+			claims: () => ({ authenticated: true, roles: ['admin'] }),
+			app,
+		}),
+	);
+	app.get('/health', ({ reply }) => reply(200, { ok: true }));
+	if (mounted.oauth) app.post('/oauth/token', ({ reply }) => reply(200, {}));
+	if (mounted.console) app.get('/console/*', ({ reply }) => reply(200, {}));
+	return app;
+}
+```
+
+Keep `unmatched: 'deny'`: if the flags that build the rules and the flags that
+mount the routes ever drift, a mounted route with no rule is refused instead of
+falling to `unmatched`, which `allow` leaves open.
+
+Pin it in a spec by running `checkRoutes` over every combination of the flags.
+Each one returns no issue, and `coverage` finds nothing uncovered:
+
+```ts
+import { expect, test } from 'bun:test'
+import { compilePolicy, definePolicy } from '@softistx/limix'
+import { coverage } from '@softistx/limix/coverage'
+import { alxiaOperations, checkRoutes } from '@softistx/limix-alxia'
+import { appFor, restRulesFor } from './conditional-routes'
+
+for (const oauth of [false, true]) {
+  for (const console of [false, true]) {
+    test(`oauth ${oauth}, console ${console}`, () => {
+      const mounted = { oauth, console }
+      const app = appFor(mounted)
+      const policy = compilePolicy(
+        definePolicy({
+          limix: 1,
+          global: { unmatched: 'deny' },
+          rest: restRulesFor(mounted),
+        }),
+      )
+      expect(checkRoutes(policy, app)).toEqual([])
+      expect(coverage(policy, alxiaOperations(app)).summary.uncovered).toBe(0)
+    })
+  }
+}
+```
+
+A downgrade of `unmatched-rule` to a warning, so that a rule for an absent route
+is tolerated, is not offered: build the rules from the flags instead.
+
 ## GraphQL
 
 `limixGraphql` is alxia-graphql's `graphql(app, options)` with the rules in
