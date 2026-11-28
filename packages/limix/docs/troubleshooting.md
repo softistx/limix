@@ -530,6 +530,29 @@ the route and `global.unmatched` is `deny`. Run `explain` with the same input:
 the step with `passed: false` is the one. A `when` predicate that throws also
 lands here; its message is in the step's `note`.
 
+## auth.errors.forbidden, params.condition
+
+A `when` condition failed, and the refusal names it: `params.condition` is the
+name registered in `conditions`. The step with `passed: false` in `explain`
+shows the same name. If the condition registered a `code`, the refusal carries
+that code instead of `auth.errors.forbidden`, still with status 403 and the same
+`params.condition`. A condition that throws lands here too; its message is in
+the step's `note`.
+
+## a condition is a function or { check, code? }
+
+`compilePolicy` throws a `RulesError` with the path `conditions.<name>`: the
+registered entry is not a function, nor an object with a function `check` and,
+when present, a non-empty string `code`. Fix the registration:
+
+```ts
+compilePolicy(rules, {
+  conditions: {
+    emailProved: { check: ({ claims }) => claims['emailVerified'] === true, code: 'auth.errors.email-unverified' },
+  },
+})
+```
+
 ## auth.errors.forbidden, params.reason: no-subject
 
 The rule declares `relations` and the caller is signed in

@@ -9,6 +9,7 @@ const CODE_PREFIX = 'auth.errors.';
 /** What a check found wrong: the `kind` of a `RouteIssue`. */
 export type RouteIssueKind =
 	| 'rung-code'
+	| 'condition-code'
 	| 'unmatched-rule'
 	| 'open-route'
 	| 'separated-guards';
@@ -19,7 +20,7 @@ export type RouteIssueKind =
  * as `NeedsIssue.path` is.
  */
 export interface RouteIssue {
-	/** `rung-code`: a relation rung's code outside `auth.errors.`; `unmatched-rule`: a REST rule no route takes; `open-route`: a route or socket that never runs the guard; `separated-guards`: a hook between a group's guard and the app's. */
+	/** `rung-code`: a relation rung's code outside `auth.errors.`; `condition-code`: a `when` condition's registered code outside it; `unmatched-rule`: a REST rule no route takes; `open-route`: a route or socket that never runs the guard; `separated-guards`: a hook between a group's guard and the app's. */
 	readonly kind: RouteIssueKind;
 	/** The rule (`GET /files/*path`, `Query.me`) or the route (`GET /admin`) the issue is about. */
 	readonly path: string;
@@ -48,25 +49,49 @@ function badCodes(
 	);
 }
 
+/** One rule's conditions: an issue for each registered `code` outside `auth.errors.`. */
+function badConditionCodes(
+	where: string,
+	conditions: readonly { name: string; code?: string | undefined }[],
+): RouteIssue[] {
+	return conditions.flatMap((condition) =>
+		condition.code === undefined || condition.code.startsWith(CODE_PREFIX)
+			? []
+			: [
+					{
+						kind: 'condition-code' as const,
+						path: where,
+						message: `the condition "${condition.name}"'s code "${condition.code}" is outside \`${CODE_PREFIX}\`, which an alxia host reads its refusals by (\`refusalOf\` of @softistx/alxia-access)`,
+						fix: `give the condition a code under \`${CODE_PREFIX}\`, or none`,
+					},
+				],
+	);
+}
+
 const text = (issue: RouteIssue): string => `${issue.path}: ${issue.message}`;
 
-/** The rungs of a policy, REST and GraphQL, whose refusal code an alxia host would not read. */
-export function rungCodeIssues(policy: CompiledPolicy): RouteIssue[] {
-	const rest = policy.restRoutes.flatMap((route) =>
-		badCodes(`${route.method} ${route.pattern}`, route.rule),
-	);
+/** The rungs and conditions of a policy, REST and GraphQL, whose refusal code an alxia host would not read. */
+export function refusalCodeIssues(policy: CompiledPolicy): RouteIssue[] {
+	const rest = policy.restRoutes.flatMap((route) => {
+		const where = `${route.method} ${route.pattern}`;
+		return [
+			...badCodes(where, route.rule),
+			...badConditionCodes(where, route.conditions),
+		];
+	});
 	const graphql = Object.entries(policy.graphql ?? {}).flatMap(
 		([type, rules]) =>
-			Object.entries(rules).flatMap(([field, entry]) =>
-				badCodes(`${type}.${field}`, entry.rule),
-			),
+			Object.entries(rules).flatMap(([field, entry]) => [
+				...badCodes(`${type}.${field}`, entry.rule),
+				...badConditionCodes(`${type}.${field}`, entry.conditions),
+			]),
 	);
 	return [...rest, ...graphql];
 }
 
-/** `rungCodeIssues` as lines of text. */
-export const rungCodeProblems = (policy: CompiledPolicy): string[] =>
-	rungCodeIssues(policy).map(text);
+/** `refusalCodeIssues` as lines of text. */
+export const refusalCodeProblems = (policy: CompiledPolicy): string[] =>
+	refusalCodeIssues(policy).map(text);
 
 /**
  * What a policy gets wrong against the routes it guards: a rung code outside
@@ -77,7 +102,7 @@ export function policyIssues(
 	policy: CompiledPolicy,
 	app: RoutesOf,
 ): RouteIssue[] {
-	const issues = rungCodeIssues(policy);
+	const issues = refusalCodeIssues(policy);
 	const operations = alxiaOperations(app);
 	const basePath = policy.global.basePath ?? '';
 	for (const { method, pattern } of policy.restRoutes) {
@@ -107,7 +132,7 @@ export const policyProblems = (
 ): string[] => policyIssues(policy, app).map(text);
 
 /**
- * What a policy gets wrong against the routes it guards (a rung code, a rule no
+ * What a policy gets wrong against the routes it guards (a rung or condition code, a rule no
  * route takes), as issues; empty means it fits. It never throws: call it in a
  * spec, or at boot once the routes are declared.
  */

@@ -11,7 +11,7 @@ import { makeHeld } from './held';
 import { checkOptions, type LimixAlxiaOptions } from './options';
 import { answer, refusalOfError } from './refusal';
 import { restCall } from './request';
-import { checkGuard, guardError, rungCodeProblems } from './setup-check';
+import { checkGuard, guardError, refusalCodeProblems } from './setup-check';
 
 /**
  * What the relations function reads, and the claims function wrapped: the
@@ -50,7 +50,7 @@ export function limixGuard<Ctx extends object = Empty>(
 	checkOptions('limixGuard()', options as LimixAlxiaOptions<never>);
 	const { policy, app, mapRefusal } = options;
 	if (!isPolicySource(policy)) {
-		const problems = rungCodeProblems(policy);
+		const problems = refusalCodeProblems(policy);
 		if (problems.length > 0) {
 			throw new TypeError(
 				`limixGuard(): the policy does not fit:\n- ${problems.join('\n- ')}`,

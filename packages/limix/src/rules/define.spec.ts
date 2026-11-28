@@ -236,6 +236,35 @@ describe('definePolicy: conditions', () => {
 		);
 	});
 
+	it('types `when` from object-form conditions too', () => {
+		const conditions = {
+			emailProved: { check: yes, code: 'auth.errors.email-unverified' },
+			plain: yes,
+		};
+		const rules = definePolicy(
+			{
+				limix: 1,
+				global: unmatched,
+				rest: { 'GET /a': { when: ['emailProved', 'plain'] } },
+			},
+			{ conditions },
+		);
+		expect(rules.rest?.['/a']?.GET?.when).toEqual(['emailProved', 'plain']);
+		typeOnly(() =>
+			definePolicy(
+				{
+					limix: 1,
+					global: unmatched,
+					rest: {
+						// @ts-expect-error `weekend` is not one of the conditions given
+						'GET /a': { when: ['weekend'] },
+					},
+				},
+				{ conditions },
+			),
+		);
+	});
+
 	it('takes the names from an explicit type argument too', () => {
 		const conditions = { ownsBook: yes };
 		const rules = definePolicy<typeof conditions>({

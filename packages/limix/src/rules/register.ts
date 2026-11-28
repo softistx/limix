@@ -1,4 +1,4 @@
-import type { Condition } from './compile/types';
+import type { ConditionEntry } from './compile/types';
 import type {
 	RelationRung,
 	RestMethodName,
@@ -144,5 +144,5 @@ export type GraphqlRulesInput<
  * else only the names declared in `Register` (not every one is required).
  */
 export type ConditionMap<R = Register> = [keyof R & 'condition'] extends [never]
-	? Readonly<Record<string, Condition>>
-	: Readonly<Partial<Record<ConditionName<R>, Condition>>>;
+	? Readonly<Record<string, ConditionEntry>>
+	: Readonly<Partial<Record<ConditionName<R>, ConditionEntry>>>;

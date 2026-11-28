@@ -184,6 +184,24 @@ relations:
 A policy from a source is not thrown on: it answers
 the `policy-mismatch` entry under Refusals.
 
+### `<limixGuard() | limixGraphql()>: the policy does not fit:` `- <where>: the condition "<name>"'s code "<code>" is outside `auth.errors.`, ...`
+
+**When:** a static policy registers a `when` condition as `{ check, code }` with
+a `code` outside `auth.errors.` (REST or GraphQL). `checkRoutes` reports it as a
+`condition-code` issue.
+**Why:** the same as for a rung: `refusalOf` of `@softistx/alxia-access` reads
+only `auth.errors.` and `tenancy.errors.`.
+**Fix:** give the condition a code under `auth.errors.`, or none (the refusal is
+then `auth.errors.forbidden`, still with `params.condition`):
+
+```ts
+compilePolicy(rules, {
+  conditions: {
+    emailProved: { check: ({ claims }) => claims['emailVerified'] === true, code: 'auth.errors.email-unverified' },
+  },
+})
+```
+
 ## Checks
 
 ### ``<METHOD> <pattern>: no route of the app takes this rule, so the routes it was written for are left to `unmatched` ``
@@ -192,6 +210,7 @@ the `policy-mismatch` entry under Refusals.
 
 - `unmatched-rule`: a typo in the rule, or a route that was removed (the same check the guard makes on the first request). A rule for method `*` is shown as `* /admin/*` and is taken by a route of any method.
 - `rung-code`, `<where>: the relation rung's code "<code>" is outside `auth.errors.` ...`: as above.
+- `condition-code`, `<where>: the condition "<name>"'s code "<code>" is outside `auth.errors.` ...`: see the entry below.
 
 **Why:** the rule judges nothing, or a refusal would not be read.
 **Fix:** correct the pattern (`/files/*path`, `/notes/:id`) or the route, then

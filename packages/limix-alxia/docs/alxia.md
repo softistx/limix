@@ -337,7 +337,18 @@ The status is the rule's: 401 unauthenticated, 403 forbidden, 404 not found
 when a rung hides the resource. Codes sit under `auth.errors.`, the prefix
 `@softistx/alxia-access`'s `refusalOf` reads, so a host that maps refusals with
 it gets these as it gets its own. A rule whose relation rung sets a `code`
-outside `auth.errors.` is refused at setup (see the checks below).
+outside `auth.errors.` is refused at setup (see the checks below), and so is a
+`when` condition registered with such a `code`.
+
+A failing `when` condition answers 403 with the code it registered
+(`compilePolicy(rules, { conditions: { emailProved: { check, code } } })`), or
+`auth.errors.forbidden` without one, and `params: { condition: '<name>' }` either
+way. `params.condition` reaches the client in the body, so a condition's name is
+not a secret; `mapRefusal` can branch on it or drop it:
+
+```json
+{ "code": "auth.errors.email-unverified", "params": { "condition": "emailProved" } }
+```
 
 A 503 (no policy, a policy that does not fit) carries `retry-after: 5`:
 
@@ -457,7 +468,7 @@ fitting one seen by the REST guard, ends it, so the next outage is reported
 again, with or without the REST guard. `policy-mismatch` is decided once per policy, on the first request
 (routes are declared after `use()`), and has these causes:
 
-- a relation rung's `code` outside `auth.errors.`;
+- a relation rung's `code`, or a `when` condition's registered `code`, outside `auth.errors.`;
 - a REST rule that no route of the app takes (a typo, a removed route).
 
 The check also looks at every route and socket of `app`: one whose chain does
@@ -499,7 +510,7 @@ its routes are checked on the first request.
 ### `checkRoutes`
 
 The same checks, run on your terms, in a spec or at boot once the routes are
-declared. It returns the stale-rule and rung-code problems as
+declared. It returns the stale-rule, rung-code and condition-code problems as
 [`RouteIssue`](#routeissue)s, empty when the policy fits, and never throws.
 
 ```ts
@@ -526,7 +537,7 @@ function checkRoutes(policy: CompiledPolicy, app: RoutesOf): readonly RouteIssue
 What `checkRoutes` and `checkGuard` return, one per problem:
 
 ```ts
-type RouteIssueKind = 'rung-code' | 'unmatched-rule' | 'open-route' | 'separated-guards'
+type RouteIssueKind = 'rung-code' | 'condition-code' | 'unmatched-rule' | 'open-route' | 'separated-guards'
 
 interface RouteIssue {
   readonly kind: RouteIssueKind
@@ -539,6 +550,7 @@ interface RouteIssue {
 | `kind` | From | Meaning |
 | --- | --- | --- |
 | `rung-code` | `checkRoutes` | A relation rung's `code` is outside `auth.errors.` |
+| `condition-code` | `checkRoutes` | A `when` condition registered with a `code` outside `auth.errors.` (`compilePolicy({ conditions: { name: { check, code } } })`) |
 | `unmatched-rule` | `checkRoutes` | A REST rule no route of the app takes (a rule for method `*`, `* /admin/*`, is taken when a route of any method does) |
 | `open-route` | `checkGuard` | A route or socket that never runs the guard |
 | `separated-guards` | `checkGuard` | A hook stands between a group's guard and the app's |

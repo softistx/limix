@@ -5,6 +5,7 @@ export type {
 	CompileOptions,
 	Condition,
 	ConditionContext,
+	ConditionEntry,
 } from './compile';
 export { compilePolicy } from './compile';
 export { type DefinePolicyOptions, definePolicy } from './define';

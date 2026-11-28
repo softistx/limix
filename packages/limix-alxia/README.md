@@ -123,8 +123,8 @@ const issues = checkRoutes(policy, app)
 It returns a `readonly RouteIssue[]` (empty means fine) and never throws. Call it
 in a spec, `expect(checkRoutes(policy, app)).toEqual([])`, or once the routes are
 declared at boot. `checkGuard(guard, app)` has the same shape. A `RouteIssue` is
-`{ kind, path, message, fix }`, with `kind` one of `rung-code`, `unmatched-rule`,
-`open-route` and `separated-guards`.
+`{ kind, path, message, fix }`, with `kind` one of `rung-code`, `condition-code`, `unmatched-rule`,
+`open-route` and `separated-guards`. A failing `when` condition answers 403 with the code it registered (`{ check, code }`) and `params: { condition }` in the body.
 
 ### Serve GraphQL behind the same rules
 

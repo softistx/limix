@@ -25,7 +25,9 @@ describe('compilePolicy', () => {
 		expect(put?.matcher('/api/documents/42')).toMatchObject({
 			params: { id: '42' },
 		});
-		expect(put?.conditions).toEqual([workingHours]);
+		expect(put?.conditions).toEqual([
+			{ name: 'workingHours', check: workingHours },
+		]);
 		expect(put?.readsBody).toBe(false);
 	});
 
@@ -87,6 +89,63 @@ describe('compilePolicy', () => {
 				message: 'unknown condition `gone`: registered known',
 			},
 		]);
+	});
+
+	describe('condition registrations', () => {
+		const rules = definePolicy({
+			limix: 1,
+			global: { unmatched: 'deny' },
+			rest: { '/a': { GET: { when: ['gate'] } } },
+			graphql: { Query: { a: { when: ['gate'] } } },
+		});
+		const compileWith = (gate: unknown) =>
+			compilePolicy(rules, { conditions: { gate } as never });
+		const issuesOf = (gate: unknown) => {
+			try {
+				compileWith(gate);
+			} catch (error) {
+				if (error instanceof RulesError) return error.issues;
+				throw error;
+			}
+			return [];
+		};
+
+		it('accepts a bare function, { check } and { check, code }', () => {
+			const check = () => true;
+			const bare = compileWith(check);
+			expect(bare.restRoutes[0]?.conditions).toEqual([{ name: 'gate', check }]);
+			expect(compileWith({ check }).restRoutes[0]?.conditions).toEqual([
+				{ name: 'gate', check },
+			]);
+			const coded = compileWith({ check, code: 'auth.errors.x' });
+			expect(coded.restRoutes[0]?.conditions).toEqual([
+				{ name: 'gate', check, code: 'auth.errors.x' },
+			]);
+			expect(coded.graphql?.['Query']?.['a']?.conditions).toEqual([
+				{ name: 'gate', check, code: 'auth.errors.x' },
+			]);
+		});
+
+		it('refuses an entry that is no function nor { check, code? }, once', () => {
+			const check = () => true;
+			for (const bad of [
+				{ code: 'x' },
+				{ check: 1 },
+				{ check, code: '' },
+				{ check, code: 3 },
+				'nope',
+				null,
+				{},
+			]) {
+				const issues = issuesOf(bad);
+				expect(issues).toEqual([
+					{
+						path: 'conditions.gate',
+						message: 'a condition is a function or { check, code? }',
+					},
+				]);
+			}
+		});
 	});
 
 	it('does not take Object.prototype members for conditions', () => {

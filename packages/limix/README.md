@@ -41,7 +41,7 @@ declarations import without extensions, so `nodenext` is not supported.
 | `parseRules(input, source?)` | Validates a value (an object, or a YAML or JSON text you parsed), returns `Rules` |
 | `loadRules(path)` from `@softistx/limix/bun` | Reads a `.yaml`, `.yml` or `.json` file, then `parseRules`; refuses a repeated key and several YAML documents |
 | `definePolicy(rules, { conditions })` | Writes the document in code (it takes a `TypedRulesInput`): flat and nested keys, nested in document order, validated as `parseRules` does, returning the nested `Rules`. A typo fails to compile; once the API's operations are registered ([`Register`](docs/rules.md#typed-operations-and-names)) so does an operation the API does not have, and a role, permission or condition nobody declared. `rest` and `graphql` also take a list of blocks, each checked on its own with `satisfies RestRulesInput` / `GraphqlRulesInput` ([splitting a policy across files](docs/rules.md#splitting-a-policy-across-files)). Generate the operations with [`@softistx/limix-codegen`](../limix-codegen/docs/writing-rules.md) |
-| `compilePolicy(rules, { conditions })` | Precompiles the route and field tables into a `CompiledPolicy` |
+| `compilePolicy(rules, { conditions })` | Precompiles the route and field tables into a `CompiledPolicy`. A condition is a function, or `{ check, code }` (type `ConditionEntry`) to code its refusal |
 | `evaluateRest(policy, input)` | Decides a REST request, the first rule in document order whose pattern is the `route` or whose matcher takes the `path` (or the `route`) (`method`, `route` or `path`, `claims` (a `ClaimsInput`: an object, or a function read once and only when the rule needs the caller), `request`, `relations`, `info`): `{ allow: true }` or `{ allow: false, refusal }` |
 | `evaluateField(policy, input)` | The same for one GraphQL field (`type`, `field`, `claims` (a `ClaimsInput`, as above), `args`, `source`, `relations`, `info`, `root`) |
 | `explain(policy, input)` | The same evaluation, with every step, for a simulator |
@@ -109,6 +109,21 @@ try {
   }
   throw error
 }
+```
+
+A condition may also be registered as `{ check, code }`, so its refusal carries a
+code of its own (`params.condition` names it either way); see
+[`when`](docs/rules.md#when).
+
+```ts
+compilePolicy(rules, {
+  conditions: {
+    workingHours: {
+      check: ({ claims }) => claims['shift'] === 'day',
+      code: 'auth.errors.off-shift',
+    },
+  },
+})
 ```
 
 A rules file is nested only: a path pattern, then its methods; a type, then its
@@ -405,7 +420,7 @@ token never follows one. See [remote](docs/remote.md).
   whole structure is `readonly`: integrations cache their checks by the
   policy's identity, so compile a new policy rather than editing one.
 - **Unions that grow.** A union this package outputs (`RemotePolicyErrorCode`,
-  `StepKind`, `CoverageStatus`, the `kind` of a stale rule) may gain a member in
+  `StepKind`, `CoverageStatus`, the `kind` of a stale rule; a `TermStep` may carry a `code`) may gain a member in
   a minor release after 1.0. Handle an unknown member (a `default` branch)
   instead of closing the switch.
 - **Wire values.** The package exports the values that cross a boundary: the

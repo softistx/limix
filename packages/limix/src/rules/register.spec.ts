@@ -138,6 +138,18 @@ describe('names', () => {
 		const free: ConditionMap<object> = { whatever: anyCondition };
 		expect([ok, none, bad, free]).toHaveLength(4);
 	});
+
+	it('takes the object form for a registered name, and refuses it for another', () => {
+		const coded: ConditionMap<Reg> = {
+			workingHours: { check: anyCondition, code: 'auth.errors.closed' },
+		};
+		// @ts-expect-error `other` is not a registered condition
+		const bad: ConditionMap<Reg> = { other: { check: anyCondition } };
+		// @ts-expect-error an object entry needs `check`
+		const noCheck: ConditionMap<Reg> = { workingHours: { code: 'x' } };
+		const free: ConditionMap<object> = { any: { check: anyCondition } };
+		expect([coded, bad, noCheck, free]).toHaveLength(4);
+	});
 });
 
 const input =

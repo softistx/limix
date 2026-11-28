@@ -2,26 +2,70 @@ import type { RulesIssue } from '../error';
 import { CONST_AND_FROM_HINT, CONST_EMPTY_HINT } from '../hints';
 import { DEFAULT_FROM } from '../terms';
 import type { GraphqlRule, RelationTerm, RestRule } from '../types';
-import type { Condition } from './types';
+import type { CompiledCondition, ConditionEntry } from './types';
 
 type Rule = RestRule | GraphqlRule;
 type Term = RelationTerm;
+
+/** The registry once checked: a malformed entry is `undefined`. */
+export type Registry = ReadonlyMap<string, CompiledCondition | undefined>;
+
+/** A registry entry is a function, or an object with a function `check` and, when given, a non-empty string `code`. */
+function isEntry(entry: unknown): entry is ConditionEntry {
+	if (typeof entry === 'function') return true;
+	if (typeof entry !== 'object' || entry === null) return false;
+	const { check, code } = entry as { check?: unknown; code?: unknown };
+	return (
+		typeof check === 'function' &&
+		(code === undefined || (typeof code === 'string' && code !== ''))
+	);
+}
+
+/**
+ * Checks every registered entry once, before the rules, and returns the valid
+ * ones as compiled conditions by name. A malformed entry is one issue and
+ * stays in the map as `undefined`, so a rule naming it adds no second one.
+ */
+export function checkRegistry(
+	registry: Readonly<Record<string, ConditionEntry>>,
+	issues: RulesIssue[],
+): Registry {
+	const compiled = new Map<string, CompiledCondition | undefined>();
+	for (const [name, entry] of Object.entries(registry)) {
+		if (!isEntry(entry)) {
+			issues.push({
+				path: `conditions.${name}`,
+				message: 'a condition is a function or { check, code? }',
+			});
+			compiled.set(name, undefined);
+		} else if (typeof entry === 'function') {
+			compiled.set(name, { name, check: entry });
+		} else {
+			compiled.set(name, {
+				name,
+				check: entry.check,
+				...(entry.code === undefined ? {} : { code: entry.code }),
+			});
+		}
+	}
+	return compiled;
+}
 
 /** Resolves `when` names to conditions, recording the unknown ones. */
 export function resolveConditions(
 	rule: Rule,
 	where: string,
-	registry: Readonly<Record<string, Condition>>,
+	registry: Registry,
 	issues: RulesIssue[],
-): Condition[] {
-	const resolved: Condition[] = [];
+): CompiledCondition[] {
+	const resolved: CompiledCondition[] = [];
 	for (const [index, name] of (rule.when ?? []).entries()) {
-		const condition = Object.hasOwn(registry, name)
-			? registry[name]
-			: undefined;
+		const condition = registry.get(name);
 		if (condition) resolved.push(condition);
-		else {
-			const known = Object.keys(registry);
+		else if (!registry.has(name)) {
+			const known = [...registry].flatMap(([key, value]) =>
+				value ? [key] : [],
+			);
 			issues.push({
 				path: `${where}.when[${index}]`,
 				message: `unknown condition \`${name}\`: registered ${known.length ? known.join(', ') : 'none'}`,
