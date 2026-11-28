@@ -13,6 +13,8 @@ export type RelationTerm = {
 	type: string;
 	/** Where the object id is read from; `param.id` on REST, `args.id` on GraphQL by default. */
 	from?: string | undefined;
+	/** A fixed object id, for a singleton object; exclusive with `from`. */
+	const?: string | undefined;
 };
 
 /** One rung of the relations ladder. */

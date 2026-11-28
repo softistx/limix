@@ -179,6 +179,99 @@ describe('compilePolicy', () => {
 		expect(issues[2]?.message).toStartWith('invalid path pattern: ');
 	});
 
+	describe('relation terms naming a constant object id', () => {
+		const termPath = (path: string) =>
+			`rest['${path}'].GET.relations[0].require[0][0]`;
+		const compileTerm = (term: object, path = '/platform/settings') =>
+			compilePolicy({
+				limix: 1,
+				global: { unmatched: 'allow' },
+				rest: {
+					[path]: { GET: { relations: [{ require: [[term]] }] } },
+				},
+			} as never);
+		const issuesOf = (term: object) => {
+			try {
+				compileTerm(term);
+			} catch (error) {
+				if (error instanceof RulesError) return error.issues;
+				throw error;
+			}
+			throw new Error('expected a RulesError');
+		};
+
+		it('accepts `const` on a pattern with no :id', () => {
+			expect(() =>
+				compileTerm({ relation: 'edit', type: 'platform', const: 'main' }),
+			).not.toThrow();
+		});
+
+		it('refuses `const` together with `from`, with its path', () => {
+			expect(
+				issuesOf({
+					relation: 'edit',
+					type: 'platform',
+					const: 'main',
+					from: 'param.id',
+				}),
+			).toEqual([
+				{
+					path: `${termPath('/platform/settings')}.const`,
+					message:
+						'`const` and `from` are exclusive: a term names its object id or reads it from the request',
+				},
+			]);
+		});
+
+		it('refuses an empty and a non-string `const`, with its path', () => {
+			for (const value of ['', 1]) {
+				expect(
+					issuesOf({ relation: 'edit', type: 'platform', const: value }),
+				).toEqual([
+					{
+						path: `${termPath('/platform/settings')}.const`,
+						message: '`const` must be a non-empty string',
+					},
+				]);
+			}
+		});
+
+		it('refuses them on GraphQL too', () => {
+			try {
+				compilePolicy({
+					limix: 1,
+					global: { unmatched: 'allow' },
+					graphql: {
+						Query: {
+							platform: {
+								relations: [
+									{
+										require: [
+											[
+												{
+													relation: 'view',
+													type: 'platform',
+													const: 'main',
+													from: 'args.id',
+												},
+											],
+										],
+									},
+								],
+							},
+						},
+					},
+				} as never);
+				throw new Error('expected a RulesError');
+			} catch (error) {
+				expect(error).toBeInstanceOf(RulesError);
+				expect((error as RulesError).issues.map((i) => i.path)).toEqual([
+					'graphql.Query.platform.relations[0].require[0][0].const',
+				]);
+			}
+		});
+	});
+
 	describe('relation terms reading a path parameter', () => {
 		const rules = (from?: string, path = '/docs/:id') =>
 			definePolicy({

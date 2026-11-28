@@ -177,3 +177,36 @@ describe('explain with a claims function', () => {
 		expect(probe.reads).toBe(1);
 	});
 });
+
+describe('explain a constant object id', () => {
+	it('labels the term with the literal and marks it const', async () => {
+		const constPolicy = policyOf({
+			global: { unmatched: 'deny' },
+			rest: {
+				'/platform/settings': {
+					PUT: {
+						relations: [
+							{
+								require: [
+									[{ relation: 'edit', type: 'platform', const: 'main' }],
+								],
+							},
+						],
+					},
+				},
+			},
+		});
+		const { checker } = recordingChecker();
+		const result = await explain(constPolicy, {
+			method: 'PUT',
+			path: '/platform/settings',
+			claims: user(),
+			relations: checker,
+		});
+		const relations = result.steps.find((step) => step.kind === 'relations');
+		expect(relations?.terms?.[0]?.label).toBe(
+			'edit on platform "main" (const)',
+		);
+		expect(relations?.terms?.[0]?.note).toBeUndefined();
+	});
+});

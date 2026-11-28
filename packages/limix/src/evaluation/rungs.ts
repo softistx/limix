@@ -15,6 +15,7 @@ interface Term {
 	relation: string;
 	type: string;
 	from?: string | undefined;
+	const?: string | undefined;
 }
 
 export interface Rung {
@@ -76,7 +77,14 @@ async function runRung(
 	const alternatives = rung.require.map((alternative) =>
 		alternative.map((term) => {
 			const from = term.from ?? env.defaultFrom;
-			const ids = readIds(env.roots, from);
+			// A constant never reads the request; a malformed one (a policy built by
+			// hand) names no object, so the term fails instead of falling back to it.
+			const ids =
+				term.const !== undefined
+					? typeof term.const === 'string' && term.const !== ''
+						? [term.const]
+						: []
+					: readIds(env.roots, from);
 			const start = queries.length;
 			for (const id of ids) {
 				queries.push({
@@ -96,12 +104,20 @@ async function runRung(
 	}
 	const terms: TermStep[][] = alternatives.map((alternative, alt) =>
 		alternative.map(({ term, from, count, start }) => ({
-			label: `${term.relation} on ${term.type} from ${from}`,
+			label:
+				term.const !== undefined
+					? `${term.relation} on ${term.type} "${term.const}" (const)`
+					: `${term.relation} on ${term.type} from ${from}`,
 			passed:
 				count > 0 &&
 				answers.slice(start, start + count).every((answer) => answer === true),
 			alternative: alt,
-			note: count === 0 ? `\`${from}\` resolved no object id` : undefined,
+			note:
+				count === 0
+					? term.const !== undefined
+						? 'the `const` is not a non-empty string'
+						: `\`${from}\` resolved no object id`
+					: undefined,
 		})),
 	);
 	const passed = terms.some(

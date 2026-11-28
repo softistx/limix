@@ -35,10 +35,10 @@
 		"graphql": {
 			"type": "object",
 			"propertyNames": {
-				"$ref": "#/definitions/__schema37"
+				"$ref": "#/definitions/__schema42"
 			},
 			"additionalProperties": {
-				"$ref": "#/definitions/__schema38"
+				"$ref": "#/definitions/__schema43"
 			},
 			"description": "GraphQL rules, keyed by type name then field name (`*` for every other field of the type). Query, Mutation and Subscription cover root fields; any other type name targets fields on that type wherever it appears."
 		}
@@ -74,34 +74,34 @@
 					"$ref": "#/definitions/__schema6"
 				},
 				"POST": {
-					"$ref": "#/definitions/__schema27"
-				},
-				"PUT": {
-					"$ref": "#/definitions/__schema28"
-				},
-				"PATCH": {
-					"$ref": "#/definitions/__schema29"
-				},
-				"DELETE": {
-					"$ref": "#/definitions/__schema30"
-				},
-				"HEAD": {
-					"$ref": "#/definitions/__schema31"
-				},
-				"OPTIONS": {
 					"$ref": "#/definitions/__schema32"
 				},
-				"CONNECT": {
+				"PUT": {
 					"$ref": "#/definitions/__schema33"
 				},
-				"TRACE": {
+				"PATCH": {
 					"$ref": "#/definitions/__schema34"
 				},
-				"QUERY": {
+				"DELETE": {
 					"$ref": "#/definitions/__schema35"
 				},
-				"*": {
+				"HEAD": {
 					"$ref": "#/definitions/__schema36"
+				},
+				"OPTIONS": {
+					"$ref": "#/definitions/__schema37"
+				},
+				"CONNECT": {
+					"$ref": "#/definitions/__schema38"
+				},
+				"TRACE": {
+					"$ref": "#/definitions/__schema39"
+				},
+				"QUERY": {
+					"$ref": "#/definitions/__schema40"
+				},
+				"*": {
+					"$ref": "#/definitions/__schema41"
 				}
 			},
 			"additionalProperties": false,
@@ -258,7 +258,7 @@
 					"description": "How a failure of this rung is answered. NOT_FOUND (the default) is the same answer as for an id that never existed; FORBIDDEN is for a second rung on an object the caller can already see.",
 					"allOf": [
 						{
-							"$ref": "#/definitions/__schema25"
+							"$ref": "#/definitions/__schema30"
 						}
 					]
 				},
@@ -266,7 +266,7 @@
 					"description": "The refusal's code, replacing the default one of the answer. Put it under \"auth.errors.\" for @softistx/alxia-access to read it.",
 					"allOf": [
 						{
-							"$ref": "#/definitions/__schema26"
+							"$ref": "#/definitions/__schema31"
 						}
 					]
 				}
@@ -285,23 +285,16 @@
 			"type": "object",
 			"properties": {
 				"relation": {
-					"type": "string",
-					"minLength": 1,
-					"description": "The relation the caller must hold, e.g. \"view\" or \"edit\"."
+					"$ref": "#/definitions/__schema24"
 				},
 				"type": {
-					"type": "string",
-					"minLength": 1,
-					"description": "The type of the object, e.g. \"bookmark\"."
+					"$ref": "#/definitions/__schema25"
 				},
 				"from": {
-					"description": "Where the object id is read from: \"param.<name>\", \"query.<name>\" or \"json.<path>\" (dotted). A path resolving to a list requires the relation on every element. Defaults to \"param.id\".",
-					"examples": ["param.id", "query.projectId", "json.bookmarkId"],
-					"allOf": [
-						{
-							"$ref": "#/definitions/__schema24"
-						}
-					]
+					"$ref": "#/definitions/__schema26"
+				},
+				"const": {
+					"$ref": "#/definitions/__schema28"
 				}
 			},
 			"required": ["relation", "type"],
@@ -309,49 +302,46 @@
 		},
 		"__schema24": {
 			"type": "string",
-			"pattern": "^(param|query|json)(\\.[A-Za-z0-9_]+)+$"
+			"minLength": 1,
+			"description": "The relation the caller must hold, e.g. \"view\" or \"edit\"."
 		},
 		"__schema25": {
 			"type": "string",
-			"enum": ["NOT_FOUND", "FORBIDDEN"]
+			"minLength": 1,
+			"description": "The type of the object, e.g. \"bookmark\"."
 		},
 		"__schema26": {
-			"type": "string"
-		},
-		"__schema27": {
+			"description": "Where the object id is read from: \"param.<name>\", \"query.<name>\" or \"json.<path>\" (dotted). A path resolving to a list requires the relation on every element. Defaults to \"param.id\".",
+			"examples": ["param.id", "query.projectId", "json.bookmarkId"],
 			"allOf": [
 				{
-					"$ref": "#/definitions/__schema7"
+					"$ref": "#/definitions/__schema27"
 				}
 			]
 		},
+		"__schema27": {
+			"type": "string",
+			"pattern": "^(param|query|json)(\\.[A-Za-z0-9_]+)+$"
+		},
 		"__schema28": {
+			"description": "A fixed object id, for a singleton object (one platform object). Exclusive with `from`: a term names its object id or reads it from the request. The request never changes it.",
+			"examples": ["main"],
 			"allOf": [
 				{
-					"$ref": "#/definitions/__schema7"
+					"$ref": "#/definitions/__schema29"
 				}
 			]
 		},
 		"__schema29": {
-			"allOf": [
-				{
-					"$ref": "#/definitions/__schema7"
-				}
-			]
+			"type": "string",
+			"minLength": 1
 		},
 		"__schema30": {
-			"allOf": [
-				{
-					"$ref": "#/definitions/__schema7"
-				}
-			]
+			"type": "string",
+			"enum": ["NOT_FOUND", "FORBIDDEN"]
 		},
 		"__schema31": {
-			"allOf": [
-				{
-					"$ref": "#/definitions/__schema7"
-				}
-			]
+			"type": "string"
 		},
 		"__schema32": {
 			"allOf": [
@@ -382,7 +372,6 @@
 			]
 		},
 		"__schema36": {
-			"description": "Any method. A method written beside it wins on the same pattern.",
 			"allOf": [
 				{
 					"$ref": "#/definitions/__schema7"
@@ -390,11 +379,47 @@
 			]
 		},
 		"__schema37": {
+			"allOf": [
+				{
+					"$ref": "#/definitions/__schema7"
+				}
+			]
+		},
+		"__schema38": {
+			"allOf": [
+				{
+					"$ref": "#/definitions/__schema7"
+				}
+			]
+		},
+		"__schema39": {
+			"allOf": [
+				{
+					"$ref": "#/definitions/__schema7"
+				}
+			]
+		},
+		"__schema40": {
+			"allOf": [
+				{
+					"$ref": "#/definitions/__schema7"
+				}
+			]
+		},
+		"__schema41": {
+			"description": "Any method. A method written beside it wins on the same pattern.",
+			"allOf": [
+				{
+					"$ref": "#/definitions/__schema7"
+				}
+			]
+		},
+		"__schema42": {
 			"type": "string",
 			"pattern": "^(?![_A-Za-z]\\w*\\.(?:[_A-Za-z]\\w*|\\*)$)",
 			"description": "Type name: Query, Mutation or Subscription for root fields, any other name for fields of that type wherever it appears."
 		},
-		"__schema38": {
+		"__schema43": {
 			"type": "object",
 			"propertyNames": {
 				"type": "string",
@@ -422,7 +447,7 @@
 						"description": "Per-object relation checks, one rung after the other. Ids are read from `args.<path>` or `source.<path>`.",
 						"allOf": [
 							{
-								"$ref": "#/definitions/__schema39"
+								"$ref": "#/definitions/__schema44"
 							}
 						]
 					}
@@ -430,21 +455,21 @@
 				"additionalProperties": false
 			}
 		},
-		"__schema39": {
+		"__schema44": {
 			"minItems": 1,
 			"type": "array",
 			"items": {
-				"$ref": "#/definitions/__schema40"
+				"$ref": "#/definitions/__schema45"
 			}
 		},
-		"__schema40": {
+		"__schema45": {
 			"type": "object",
 			"properties": {
 				"require": {
 					"minItems": 1,
 					"type": "array",
 					"items": {
-						"$ref": "#/definitions/__schema41"
+						"$ref": "#/definitions/__schema46"
 					},
 					"description": "Requirement in disjunctive normal form: the OUTER list is OR, the INNER list is AND, so [[A, B], [C]] reads \"(A and B) or C\"."
 				},
@@ -452,7 +477,7 @@
 					"description": "How a failure of this rung is answered. NOT_FOUND (the default) is the same answer as for an id that never existed; FORBIDDEN is for a second rung on an object the caller can already see.",
 					"allOf": [
 						{
-							"$ref": "#/definitions/__schema44"
+							"$ref": "#/definitions/__schema54"
 						}
 					]
 				},
@@ -460,7 +485,7 @@
 					"description": "The refusal's code, replacing the default one of the answer. Put it under \"auth.errors.\" for @softistx/alxia-access to read it.",
 					"allOf": [
 						{
-							"$ref": "#/definitions/__schema45"
+							"$ref": "#/definitions/__schema55"
 						}
 					]
 				}
@@ -468,48 +493,73 @@
 			"required": ["require"],
 			"additionalProperties": false
 		},
-		"__schema41": {
+		"__schema46": {
 			"minItems": 1,
 			"type": "array",
 			"items": {
-				"$ref": "#/definitions/__schema42"
+				"$ref": "#/definitions/__schema47"
 			}
 		},
-		"__schema42": {
+		"__schema47": {
 			"type": "object",
 			"properties": {
 				"relation": {
-					"type": "string",
-					"minLength": 1,
-					"description": "The relation the caller must hold, e.g. \"view\" or \"edit\"."
+					"$ref": "#/definitions/__schema48"
 				},
 				"type": {
-					"type": "string",
-					"minLength": 1,
-					"description": "The type of the object, e.g. \"bookmark\"."
+					"$ref": "#/definitions/__schema49"
 				},
 				"from": {
-					"description": "Where the object id is read from: \"args.<path>\" or \"source.<path>\" (dotted). A path resolving to a list requires the relation on every element. Defaults to \"args.id\".",
-					"examples": ["args.id", "args.input.noteId", "source.id"],
-					"allOf": [
-						{
-							"$ref": "#/definitions/__schema43"
-						}
-					]
+					"$ref": "#/definitions/__schema50"
+				},
+				"const": {
+					"$ref": "#/definitions/__schema52"
 				}
 			},
 			"required": ["relation", "type"],
 			"additionalProperties": false
 		},
-		"__schema43": {
+		"__schema48": {
+			"type": "string",
+			"minLength": 1,
+			"description": "The relation the caller must hold, e.g. \"view\" or \"edit\"."
+		},
+		"__schema49": {
+			"type": "string",
+			"minLength": 1,
+			"description": "The type of the object, e.g. \"bookmark\"."
+		},
+		"__schema50": {
+			"description": "Where the object id is read from: \"args.<path>\" or \"source.<path>\" (dotted). A path resolving to a list requires the relation on every element. Defaults to \"args.id\".",
+			"examples": ["args.id", "args.input.noteId", "source.id"],
+			"allOf": [
+				{
+					"$ref": "#/definitions/__schema51"
+				}
+			]
+		},
+		"__schema51": {
 			"type": "string",
 			"pattern": "^(args|source)(\\.[A-Za-z0-9_]+)+$"
 		},
-		"__schema44": {
+		"__schema52": {
+			"description": "A fixed object id, for a singleton object (one platform object). Exclusive with `from`: a term names its object id or reads it from the request. The request never changes it.",
+			"examples": ["main"],
+			"allOf": [
+				{
+					"$ref": "#/definitions/__schema53"
+				}
+			]
+		},
+		"__schema53": {
+			"type": "string",
+			"minLength": 1
+		},
+		"__schema54": {
 			"type": "string",
 			"enum": ["NOT_FOUND", "FORBIDDEN"]
 		},
-		"__schema45": {
+		"__schema55": {
 			"type": "string"
 		}
 	},

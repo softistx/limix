@@ -1,4 +1,5 @@
 import type { RulesIssue } from '../error';
+import { CONST_AND_FROM_HINT, CONST_EMPTY_HINT } from '../hints';
 import { DEFAULT_FROM } from '../terms';
 import type { GraphqlRule, RestRule } from '../types';
 import type { Condition } from './types';
@@ -78,6 +79,7 @@ export function checkParams(
 	for (const [rungIndex, rung] of (rule.relations ?? []).entries()) {
 		for (const [altIndex, alternative] of rung.require.entries()) {
 			for (const [termIndex, term] of alternative.entries()) {
+				if (term.const !== undefined) continue;
 				const from = term.from ?? DEFAULT_FROM.rest;
 				if (!from.startsWith('param.')) continue;
 				const name = from.split('.')[1] ?? '';
@@ -86,6 +88,31 @@ export function checkParams(
 					path: `${where}.relations[${rungIndex}].require[${altIndex}][${termIndex}].from`,
 					message: `\`${from}\` names no parameter of the pattern: it captures ${names.size ? [...names].join(', ') : 'none'}`,
 				});
+			}
+		}
+	}
+}
+
+/**
+ * A relation term names its object id by `const` or by `from`, never both, and
+ * a `const` is a non-empty string. The schema says so too; a policy built by
+ * hand skips the schema, so the compiler checks again.
+ */
+export function checkTerms(
+	rule: Rule,
+	where: string,
+	issues: RulesIssue[],
+): void {
+	for (const [rungIndex, rung] of (rule.relations ?? []).entries()) {
+		for (const [altIndex, alternative] of rung.require.entries()) {
+			for (const [termIndex, term] of alternative.entries()) {
+				if (term.const === undefined) continue;
+				const path = `${where}.relations[${rungIndex}].require[${altIndex}][${termIndex}].const`;
+				if (typeof term.const !== 'string' || term.const === '') {
+					issues.push({ path, message: CONST_EMPTY_HINT });
+				} else if (term.from !== undefined) {
+					issues.push({ path, message: CONST_AND_FROM_HINT });
+				}
 			}
 		}
 	}

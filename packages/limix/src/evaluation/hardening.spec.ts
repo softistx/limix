@@ -329,3 +329,46 @@ describe('the public shortcut', () => {
 		expect(decision.allow).toBe(true);
 	});
 });
+
+describe('a hand-built term with a malformed constant', () => {
+	const compiled = policyOf({
+		global: { unmatched: 'deny' },
+		rest: { '/a/:id': { GET: { relations } } },
+		graphql: { Query: { a: { relations } } },
+	});
+	const forge = (term: object) => {
+		const route = compiled.restRoutesByMethod.get('GET')?.[0];
+		const entry = compiled.graphql?.['Query']?.['a'];
+		if (!route || !entry) throw new Error('expected a route and an entry');
+		const rule = { relations: [{ require: [[term]] }] };
+		return {
+			...compiled,
+			restRoutesByMethod: new Map([['GET', [{ ...route, rule }]]]),
+			graphql: { Query: { a: { ...entry, rule } } },
+		} as never;
+	};
+
+	for (const value of ['', 1, null, ['main']]) {
+		it(`sends no query and refuses for const ${JSON.stringify(value)}, never falling back to the request`, async () => {
+			const forged = forge({ relation: 'view', type: 'doc', const: value });
+			const { checker, calls } = recordingChecker();
+			const rest = await evaluateRest(forged, {
+				method: 'GET',
+				path: '/a/n1',
+				claims: user(),
+				request: { params: { id: 'n1' } },
+				relations: checker,
+			});
+			const field = await evaluateField(forged, {
+				type: 'Query',
+				field: 'a',
+				claims: user(),
+				args: { id: 'n1' },
+				relations: checker,
+			});
+			expect(rest.allow).toBe(false);
+			expect(field.allow).toBe(false);
+			expect(calls).toHaveLength(0);
+		});
+	}
+});

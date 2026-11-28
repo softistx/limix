@@ -27,6 +27,13 @@ export const RELATION_TERM_HINTS: Readonly<Record<string, string>> = {
 	id: 'renamed: use from',
 };
 
+/** The refusal of a relation term that gives both `const` and `from`. */
+export const CONST_AND_FROM_HINT =
+	'`const` and `from` are exclusive: a term names its object id or reads it from the request';
+
+/** The refusal of a relation term whose `const` is not a non-empty string. */
+export const CONST_EMPTY_HINT = '`const` must be a non-empty string';
+
 /** What a `$` in a role name used to mean. */
 export const ROLE_DOMAIN_HINT =
 	'`$domain` is removed: per-tenant roles are not in 1.0';

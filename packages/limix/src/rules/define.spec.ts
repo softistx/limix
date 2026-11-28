@@ -35,6 +35,30 @@ describe('definePolicy', () => {
 		expect(rules.rest).toBeDefined();
 	});
 
+	it('accepts a constant object id on a relation term, typed', () => {
+		const rules = definePolicy({
+			limix: 1,
+			global: { unmatched: 'deny' },
+			rest: {
+				'/platform/settings': {
+					GET: {
+						relations: [
+							{
+								require: [
+									[{ relation: 'edit', type: 'platform', const: 'main' }],
+								],
+							},
+						],
+					},
+				},
+			},
+		});
+		expect(
+			rules.rest?.['/platform/settings']?.GET?.relations?.[0]?.require[0]?.[0]
+				?.const,
+		).toBe('main');
+	});
+
 	it('fails to compile on a typo', () => {
 		typeOnly(() => {
 			// Each line below is refused by the compiler; typecheck is the assertion.

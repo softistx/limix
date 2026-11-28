@@ -79,7 +79,8 @@ const decision = await evaluateRest(policy, {
 ## Where the id is read
 
 A term's `from` names it; it defaults to `param.id` on REST and
-`args.id` on GraphQL.
+`args.id` on GraphQL. A singleton object has no id in the request: its term
+gives `const` instead (see below).
 
 | Where | `from` | Reads |
 | --- | --- | --- |
@@ -95,6 +96,17 @@ await evaluateRest(policy, { method: 'PUT', path: '/bookmarks', claims, relation
   request: { json: { bookmarkId: 'b1' } } })
 ```
 
+- A term with `const: <id>` asks about that literal id, on REST and GraphQL,
+  whatever the request carries, so a route with no `:id` can name its
+  singleton. `const` and `from` are exclusive, and an empty or non-string
+  `const` is refused at compile time:
+
+  ```yaml
+  relations:
+    - require: [[{ relation: edit, type: platform, const: main }]]
+  ```
+
+  The checker receives `{ type: 'platform', id: 'main' }`.
 - A value that is a list gives one query per element, and the relation must
   hold on every one.
 - An id is a non-empty string. A path that resolves none (missing, empty, not a

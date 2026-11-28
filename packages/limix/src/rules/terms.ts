@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+	CONST_AND_FROM_HINT,
+	CONST_EMPTY_HINT,
 	RELATION_RUNG_HINTS,
 	RELATION_TERM_HINTS,
 	ROLE_DOMAIN_HINT,
@@ -80,9 +82,22 @@ function relationTerm(
 						`Defaults to "${defaultFrom}".`,
 				)
 				.meta({ examples: idExamples }),
+			const: z
+				.string()
+				.min(1, { message: CONST_EMPTY_HINT })
+				.optional()
+				.describe(
+					'A fixed object id, for a singleton object (one platform object). ' +
+						'Exclusive with `from`: a term names its object id or reads it from ' +
+						'the request. The request never changes it.',
+				)
+				.meta({ examples: ['main'] }),
 		},
 		RELATION_TERM_HINTS,
-	);
+	).refine((term) => term.const === undefined || term.from === undefined, {
+		message: CONST_AND_FROM_HINT,
+		path: ['const'],
+	});
 }
 
 /** One rung of the relations ladder, built per transport: only the `from` grammar differs. */
