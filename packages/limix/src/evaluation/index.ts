@@ -15,4 +15,5 @@ export {
 } from './refusal';
 export type { RelationChecker, RelationQuery } from './relations';
 export { evaluateRest, type RestInput, type RestRequest } from './rest';
+export { opensToAll } from './rule';
 export type { Explanation, Step, StepKind, TermStep } from './steps';

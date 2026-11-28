@@ -66,6 +66,7 @@ test('the public surface', () => {
 		'isLimixRefusal',
 		'isPolicySource',
 		'mutableSource',
+		'opensToAll',
 		'outageReporter',
 		'parseRules',
 		'policySource',
