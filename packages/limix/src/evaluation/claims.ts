@@ -34,3 +34,42 @@ export interface Claims {
 export function isAuthenticated(claims: Claims): boolean {
 	return claims.authenticated === true;
 }
+
+/**
+ * The caller as an evaluator takes it: the claims, or a function that reads
+ * them. A function is called at most once per evaluation, only when the matched
+ * rule needs the caller; it may be async.
+ */
+export type ClaimsInput = Claims | (() => Claims | Promise<Claims>);
+
+/**
+ * One evaluation's reader of the claims: a function is called on the first
+ * read and its answer kept for the rest of this evaluation, never longer (the
+ * reader is built per call, so one caller's claims are never another's). A
+ * function that resolves to anything but an object throws, so a rule never
+ * runs on claims it did not get.
+ */
+export function claimsReader(
+	input: ClaimsInput,
+	evaluator: 'evaluateRest' | 'evaluateField',
+): () => Promise<Claims> {
+	if (typeof input === 'function') {
+		let held: Promise<Claims> | undefined;
+		return () => {
+			held ??= (async () => {
+				const claims: unknown = await input();
+				if (typeof claims !== 'object' || claims === null) {
+					throw new TypeError(
+						`${evaluator}: the claims function must return a claims object`,
+					);
+				}
+				return claims as Claims;
+			})();
+			return held;
+		};
+	}
+	if (typeof input !== 'object' || input === null) {
+		throw new TypeError(`${evaluator}: pass the \`claims\``);
+	}
+	return () => Promise.resolve(input);
+}

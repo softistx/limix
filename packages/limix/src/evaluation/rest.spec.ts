@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { anonymous, policyOf, user } from './evaluation.fixtures';
+import {
+	anonymous,
+	countingClaims,
+	forbiddenClaims,
+	policyOf,
+	user,
+} from './evaluation.fixtures';
 import { type Decision, isLimixRefusal } from './refusal';
 import { evaluateRest } from './rest';
 
@@ -320,5 +326,77 @@ describe('HEAD', () => {
 			claims: user({ roles: ['admin'] }),
 		});
 		expect(allowed.allow).toBe(true);
+	});
+});
+
+describe('claims as a function', () => {
+	const lazy = policyOf({
+		global: { unmatched: 'deny' },
+		rest: {
+			'/open': { GET: { public: true } },
+			'/me': { GET: { authenticated: true } },
+			'/both': { GET: { roles: [['admin']] }, '*': { authenticated: true } },
+		},
+	});
+	const reach = (
+		path: string,
+		claims: () => Promise<ReturnType<typeof user>> | ReturnType<typeof user>,
+		method = 'GET',
+		policy = lazy,
+	) => evaluateRest(policy, { method, path, claims });
+
+	it('never calls it for a public rule', async () => {
+		const probe = forbiddenClaims();
+		expect((await reach('/open', probe.claims)).allow).toBe(true);
+		expect(probe.reads).toBe(0);
+	});
+
+	it('calls it once for a rule that needs the caller', async () => {
+		const probe = countingClaims();
+		expect((await reach('/me', probe.claims)).allow).toBe(true);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('refuses an anonymous caller read through the function', async () => {
+		const probe = countingClaims(() => anonymous);
+		expect(refusalOf(await reach('/me', probe.claims)).status).toBe(401);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('reads once when a HEAD request faces a GET rule and a `*` rule', async () => {
+		const probe = countingClaims(() => user({ roles: ['admin'] }));
+		expect((await reach('/both', probe.claims, 'HEAD')).allow).toBe(true);
+		expect(probe.reads).toBe(1);
+	});
+
+	it('never reads it under `unmatched: allow`', async () => {
+		const probe = forbiddenClaims();
+		const open = policyOf({ global: { unmatched: 'allow' } });
+		expect((await reach('/x', probe.claims, 'GET', open)).allow).toBe(true);
+		expect(probe.reads).toBe(0);
+	});
+
+	it('reads it once under `unmatched: deny`, to pick 401 or 403', async () => {
+		const probe = countingClaims(() => anonymous);
+		expect(refusalOf(await reach('/nothing', probe.claims)).status).toBe(401);
+		expect(probe.reads).toBe(1);
+		const signed = countingClaims();
+		expect(refusalOf(await reach('/nothing', signed.claims)).status).toBe(403);
+		expect(signed.reads).toBe(1);
+	});
+
+	it('reads once per evaluation, never across two', async () => {
+		const first = countingClaims(() => anonymous);
+		const second = countingClaims(() => user());
+		expect((await reach('/me', first.claims)).allow).toBe(false);
+		expect((await reach('/me', second.claims)).allow).toBe(true);
+		expect([first.reads, second.reads]).toEqual([1, 1]);
+	});
+
+	it('propagates an error the function throws', async () => {
+		const probe = forbiddenClaims();
+		await expect(reach('/me', probe.claims)).rejects.toThrow(
+			'the claims must not be read',
+		);
 	});
 });

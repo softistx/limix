@@ -50,7 +50,7 @@ function limixGuard<Ctx extends object = Empty>(options: LimixAlxiaOptions<Ctx>)
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `policy` | `CompiledPolicy \| PolicySource` | required | The rules. A source (`mutableSource`, the remote client) may hold none yet: every request is then refused 503 |
-| `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling, read once per request that reaches a route |
+| `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling, read once per request, only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`) |
 | `relations` | `RelationChecker \| (ctx) => RelationChecker` | none | The relations port; a function is called once per request, and only when the held rules use relations |
 | `app` | `{ routes, sockets? }` | required | The app (or group) the guard is used on, so its routes are checked against the rules |
 | `mapRefusal` | `(refusal, ctx) => RefusalAnswer \| Response \| undefined` | none | Rewords a refusal, or answers it yourself |
@@ -230,6 +230,11 @@ A refusal-shaped error thrown while the claims resolve (an error with a string
 `code` under `auth.errors.` or `tenancy.errors.` and a numeric `status`, such as
 a `TenancyError` from an unknown tenant) is answered as a refusal with its own
 code and status. Any other error propagates to alxia's error handling.
+
+`claims` is read only when the matched rule needs the caller: a `public` rule
+and a route under `unmatched: allow` never run it, so a refusal it would throw
+(an unknown tenant) is not raised there either. A tenant check that must hold
+on public routes too belongs in a middleware before the guard, not in `claims`.
 
 ```ts
 import { alxia, defineMiddleware } from '@softistx/alxia'

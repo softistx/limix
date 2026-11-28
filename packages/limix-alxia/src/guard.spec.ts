@@ -132,12 +132,44 @@ describe('limixGuard, claims', () => {
 				throw new Error('db down');
 			},
 		});
-		expect((await call(app, '/open')).status).toBe(500);
+		expect((await call(app, '/me')).status).toBe(500);
 	});
 
 	test('claims that are not an object are a 500', async () => {
 		const app = guardedApp({ claims: () => null as never });
-		expect((await call(app, '/open')).status).toBe(500);
+		expect((await call(app, '/me')).status).toBe(500);
+	});
+
+	test('a public route never reads the claims, whatever they would throw', async () => {
+		let reads = 0;
+		const tenancy = Object.assign(new Error('unknown'), {
+			code: 'tenancy.errors.unknown-tenant',
+			status: 404,
+		});
+		for (const failure of [new Error('db down'), tenancy]) {
+			const app = guardedApp({
+				claims: () => {
+					reads++;
+					throw failure;
+				},
+			});
+			expect((await call(app, '/open')).status).toBe(200);
+		}
+		expect(reads).toBe(0);
+	});
+
+	test('a route that needs the caller reads the claims once per request', async () => {
+		let reads = 0;
+		const app = guardedApp({
+			claims: (ctx) => {
+				reads++;
+				return whoOf(ctx);
+			},
+		});
+		expect((await call(app, '/me', { who: 'reader' })).status).toBe(200);
+		expect(reads).toBe(1);
+		expect((await call(app, '/me')).status).toBe(401);
+		expect(reads).toBe(2);
 	});
 });
 

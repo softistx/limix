@@ -194,10 +194,10 @@ a governed field that has no `resolve` of its own does not use it.
 **Why:** the guard wraps the field with graphql's `defaultFieldResolver`.
 **Fix:** give the field a `resolve` of its own, or leave it out of the rules.
 
-### A raw graphql-js host reads the claims once per field
+### A raw graphql-js host reads the claims once per governed non-public field
 
 **When:** no `limixGraxia()` plugin, and `claims` (or a `relations` function)
-runs for every governed field.
+runs for every governed non-public field (a `public` field never reads it).
 **Why:** only the plugin's own context is trusted to remember an answer, since a
 host may reuse one context object for several callers.
 **Fix:** add the plugin (one read per operation), or make `claims` cheap.

@@ -38,7 +38,7 @@ export type MapRefusal<Ctx extends object = Empty> = (
 export interface LimixAlxiaOptions<Ctx extends object = Empty> {
 	/** The compiled rules, or a source that may hold none yet (fails closed). */
 	policy: CompiledPolicy | PolicySource;
-	/** Who is calling: read once per request that reaches a route. It may throw a refusal (a `TenancyError`). */
+	/** Who is calling: read once per request, only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`). It may throw a refusal (a `TenancyError`). */
 	claims: (ctx: Ctx) => Claims | Promise<Claims>;
 	/** The relations port, or a function of the context, called once per request that needs it. */
 	relations?: RelationChecker | ((ctx: Ctx) => RelationChecker);

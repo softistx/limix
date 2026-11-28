@@ -37,6 +37,25 @@ if (!decision.allow) {
 `Claims` is the caller as your integration read it from its own credential. The
 evaluators never read a header or a token.
 
+The `claims` input of `evaluateRest`, `evaluateField` and `explain` is either
+the object or a function returning it (sync or async). A function is called at
+most once per evaluation, and only when the matched rule needs the caller: it
+is not called for a rule that is `public` and nothing else, nor for an
+unmatched route or root field under `unmatched: allow`. Under `unmatched: deny`
+it is called once, to pick 401 or 403. Every other rule reads it once, however
+many rule sets a HEAD request faces. A function that resolves to anything but
+an object throws a `TypeError` (never an allow); an error it throws propagates.
+
+```ts
+await evaluateRest(policy, {
+  method: 'GET',
+  route: '/documents/:id',
+  claims: () => claimsOf(request),  // a public route never runs this
+})
+```
+
+The memo lives for one evaluation, never longer: the next call reads again.
+
 | Field | Meaning |
 | --- | --- |
 | `authenticated` | Whether the credential named a caller. Required |
@@ -138,7 +157,7 @@ Each matched rule is checked cheapest first, and the first failure answers:
 evaluateRest(policy, {
   method: 'PUT',
   route: '/documents/:id',          // or path: '/api/documents/42'
-  claims,
+  claims,                           // or a function, read only when the rule needs the caller
   request: { params: { id: '42' }, query: {}, json: body },
   relations,                        // only for rules that declare `relations`
   info,                             // handed to `when` conditions
@@ -176,7 +195,7 @@ Conditions receive `{ claims, request: { params, query, json }, info }`.
 evaluateField(policy, {
   type: 'Mutation',
   field: 'updateNote',
-  claims,
+  claims,                           // or a function, read only when the rule needs the caller
   args: { id: 'n1' },
   source,                           // the parent value, for `source.` paths
   info,                             // handed to `when` conditions

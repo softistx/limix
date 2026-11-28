@@ -59,6 +59,31 @@ describe('limixGraxia()', () => {
 		});
 	});
 
+	test('reads the claims once for a query with a public and a guarded field, and never for a public one alone', async () => {
+		let reads = 0;
+		const counted = (ctx: { request: Request }) => {
+			reads++;
+			return claimsOfRequest(ctx);
+		};
+		const both = await post(server({ claims: counted }), '{ open me }', {
+			'x-user': '1',
+		});
+		expect(await both.json()).toEqual({ data: { open: 'open', me: 'me' } });
+		expect(reads).toBe(1);
+		reads = 0;
+		const alone = await post(server({ claims: counted }), '{ open }');
+		expect(await alone.json()).toEqual({ data: { open: 'open' } });
+		expect(reads).toBe(0);
+	});
+
+	test('a public field answers though the claims would throw', async () => {
+		const failing = () => {
+			throw new Error('db down');
+		};
+		const response = await post(server({ claims: failing }), '{ open }');
+		expect(await response.json()).toEqual({ data: { open: 'open' } });
+	});
+
 	test('no policy held answers 503 with retry-after', async () => {
 		const response = await post(server({}, mutableSource()), '{ open }', {
 			'x-user': '1',

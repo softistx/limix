@@ -33,7 +33,7 @@ export type MapRefusal = (
 export interface LimixGraxiaOptions<Ctx extends object = Empty> {
 	/** The compiled rules, or a source that may hold none yet (fails closed). */
 	policy: CompiledPolicy | PolicySource;
-	/** Who is calling: read once per operation with the plugin, once per governed field without it. */
+	/** Who is calling: read once per operation with the plugin, once per governed field without it, and only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`). */
 	claims: (ctx: Ctx) => Claims | Promise<Claims>;
 	/** The relations port, or a function of the context. */
 	relations?: RelationChecker | ((ctx: Ctx) => RelationChecker);

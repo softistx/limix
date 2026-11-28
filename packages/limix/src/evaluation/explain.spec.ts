@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { policyOf, recordingChecker, user } from './evaluation.fixtures';
+import {
+	countingClaims,
+	policyOf,
+	recordingChecker,
+	user,
+} from './evaluation.fixtures';
 import { explain } from './explain';
 import { evaluateField } from './field';
 import { evaluateRest } from './rest';
@@ -150,5 +155,25 @@ describe('explain shares the code path of the evaluators', () => {
 		expect((await explain(policy, field)).decision.allow).toBe(
 			(await evaluateField(policy, field)).allow,
 		);
+	});
+});
+
+describe('explain with a claims function', () => {
+	it('gives the same steps as the claims object', async () => {
+		const { checker } = recordingChecker();
+		const claims = user({ roles: ['editor'] });
+		const eager = await explain(policy, {
+			...call,
+			claims,
+			relations: checker,
+		});
+		const probe = countingClaims(() => claims);
+		const lazy = await explain(policy, {
+			...call,
+			claims: probe.claims,
+			relations: checker,
+		});
+		expect(lazy).toEqual(eager);
+		expect(probe.reads).toBe(1);
 	});
 });

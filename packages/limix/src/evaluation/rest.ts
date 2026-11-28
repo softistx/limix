@@ -1,6 +1,11 @@
 import type { CompiledPolicy } from '../rules';
 import { DEFAULT_FROM } from '../rules/terms';
-import { type Claims, isAuthenticated } from './claims';
+import {
+	type Claims,
+	type ClaimsInput,
+	claimsReader,
+	isAuthenticated,
+} from './claims';
 import { heldPolicy, noPolicy, type PolicyInput } from './held';
 import { ALLOW, type Decision, forbidden, unauthenticated } from './refusal';
 import type { RelationChecker } from './relations';
@@ -19,7 +24,11 @@ export interface RestRequest {
 interface RestBase {
 	/** The HTTP method, any case. */
 	method: string;
-	claims: Claims;
+	/**
+	 * The caller, or a function that reads it: called at most once per
+	 * evaluation, only when the matched rule needs the caller.
+	 */
+	claims: ClaimsInput;
 	request?: RestRequest | undefined;
 	relations?: RelationChecker | undefined;
 	/** Handed to `when` conditions as `info`. */
@@ -44,9 +53,7 @@ export async function decideRest(
 	input: PolicyInput,
 	call: RestInput,
 ): Promise<Explanation> {
-	if (typeof call.claims !== 'object' || call.claims === null) {
-		throw new TypeError('evaluateRest: pass the `claims`');
-	}
+	const read = claimsReader(call.claims, 'evaluateRest');
 	const policy = heldPolicy(input);
 	if (!policy) return noPolicy();
 	// A JS caller may pass `null` or a number: anything but a string is no
@@ -65,8 +72,8 @@ export async function decideRest(
 		if (match && judged.has(match.route)) continue;
 		if (match) judged.add(match.route);
 		const decision = match
-			? await applyMatch(match, method, call, steps)
-			: unmatched(policy, method, call, steps);
+			? await applyMatch(match, method, call, read, steps)
+			: await unmatched(policy, method, call, read, steps);
 		if (!decision.allow) return { decision, steps };
 	}
 	return { decision: ALLOW, steps };
@@ -76,6 +83,7 @@ async function applyMatch(
 	{ route, params }: NonNullable<ReturnType<typeof findRoute>>,
 	method: string,
 	call: RestInput,
+	read: () => Promise<Claims>,
 	steps: Step[],
 ): Promise<Decision> {
 	const request = {
@@ -92,8 +100,9 @@ async function applyMatch(
 	return applyRule(
 		route.rule,
 		route.conditions,
-		{
-			claims: call.claims,
+		read,
+		(claims) => ({
+			claims,
 			relations: call.relations,
 			roots: {
 				param: request.params,
@@ -102,22 +111,23 @@ async function applyMatch(
 			},
 			defaultFrom: DEFAULT_FROM.rest,
 			context: {
-				claims: call.claims,
+				claims,
 				request,
 				...(call.info === undefined ? {} : { info: call.info }),
 			},
-		},
+		}),
 		steps,
 	);
 }
 
 /** What no rule names gets: open under `unmatched: allow`, 401 or 403 under `deny`. */
-function unmatched(
+async function unmatched(
 	policy: CompiledPolicy,
 	method: string,
 	call: RestInput,
+	read: () => Promise<Claims>,
 	steps: Step[],
-): Decision {
+): Promise<Decision> {
 	const open = policy.global.unmatched !== 'deny';
 	steps.push({
 		kind: 'unmatched',
@@ -125,7 +135,7 @@ function unmatched(
 		passed: open,
 	});
 	if (open) return ALLOW;
-	return isAuthenticated(call.claims) ? forbidden() : unauthenticated();
+	return isAuthenticated(await read()) ? forbidden() : unauthenticated();
 }
 
 export async function evaluateRest(

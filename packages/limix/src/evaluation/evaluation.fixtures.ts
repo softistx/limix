@@ -40,3 +40,24 @@ export function recordingChecker(
 	};
 	return { checker, calls };
 }
+
+/** A claims function that counts its reads, for the lazy-claims specs. */
+export function countingClaims(
+	read: () => Claims | Promise<Claims> = () => user(),
+) {
+	const probe = {
+		reads: 0,
+		claims: () => {
+			probe.reads++;
+			return read();
+		},
+	};
+	return probe;
+}
+
+/** A claims function that must never run: it throws and counts. */
+export function forbiddenClaims() {
+	return countingClaims(() => {
+		throw new Error('the claims must not be read');
+	});
+}

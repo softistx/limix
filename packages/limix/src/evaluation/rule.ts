@@ -1,4 +1,5 @@
 import type { Condition } from '../rules';
+import type { Claims } from './claims';
 import { whenStep } from './conditions';
 import { dnfStep, floorStep, holdsPermission, holdsRole } from './permit';
 import { ALLOW, type Decision, forbidden, unauthenticated } from './refusal';
@@ -23,9 +24,28 @@ interface RuleTerms {
 export async function applyRule(
 	rule: RuleTerms,
 	conditions: readonly Condition[],
-	env: RuleEnv,
+	read: () => Promise<Claims>,
+	envOf: (claims: Claims) => RuleEnv,
 	steps: Step[],
 ): Promise<Decision> {
+	// A rule that is `public` and nothing else never looks at the caller, so the
+	// claims are not read for it. Any other term, `public` beside it included
+	// (the compiler refuses that, a hand-built policy may not), reads them.
+	if (
+		rule.public === true &&
+		!rule.roles &&
+		!rule.permissions &&
+		!rule.when?.length &&
+		!rule.relations?.length
+	) {
+		steps.push({
+			kind: 'floor',
+			label: 'public: no sign-in needed',
+			passed: true,
+		});
+		return ALLOW;
+	}
+	const env = envOf(await read());
 	const floor = floorStep(rule, env.claims);
 	steps.push(floor);
 	if (!floor.passed) return unauthenticated();

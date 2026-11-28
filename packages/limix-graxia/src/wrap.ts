@@ -90,12 +90,11 @@ async function enforce(
 			at,
 			topLevel: top,
 		});
-	const claims = await claimsOf(ctx, options.claims);
 	const decision = await evaluateField(policy, {
 		type: at.type,
 		field: at.field,
 		root: at.root,
-		claims,
+		claims: () => claimsOf(ctx, options.claims),
 		args: args as Record<string, unknown>,
 		source: parent,
 		info,

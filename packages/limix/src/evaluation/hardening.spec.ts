@@ -244,3 +244,26 @@ describe('noPolicy', () => {
 		expect(next.decision).not.toBe(first.decision);
 	});
 });
+
+describe('the public shortcut', () => {
+	it('applies to a rule that is public and nothing else', async () => {
+		const compiled = policyOf({
+			global: { unmatched: 'deny' },
+			rest: { '/a': { GET: { roles: [['admin']] } } },
+		});
+		// `compilePolicy` refuses `public` beside `roles`: build what it refuses.
+		const route = compiled.restRoutesByMethod.get('GET')?.[0];
+		if (!route) throw new Error('expected a GET route');
+		const forged = {
+			...compiled,
+			restRoutesByMethod: new Map([
+				['GET', [{ ...route, rule: { ...route.rule, public: true } }]],
+			]),
+		};
+		const reach = (claims: ReturnType<typeof user>) =>
+			evaluateRest(forged as never, { method: 'GET', path: '/a', claims });
+		expect(refusalOf(await reach(anonymous)).status).toBe(403);
+		expect(refusalOf(await reach(user())).status).toBe(403);
+		expect((await reach(user({ roles: ['admin'] }))).allow).toBe(true);
+	});
+});
