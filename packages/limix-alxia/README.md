@@ -164,7 +164,7 @@ limixGraphql(app, { schema, limix }) // the SAME object
   `limixGuard` (and `limixGraphql`) is judged by that guard alone, the innermost
   one that owns the route. The outer file names none of its routes; an outer
   rule for one makes `checkRoutes` report it and the guard answer 503
-  `policy-mismatch`. See `docs/alxia.md`.
+  `policy-mismatch`. See [Routes mounted conditionally](./docs/alxia.md#routes-mounted-conditionally).
 - Requests are judged by the decoded path as the handler sees it, so a literal
   `/users/me` rule written before `/users/:id` applies, and `/users/%6De` is
   `/users/me`.

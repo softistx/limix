@@ -199,6 +199,9 @@ run the check again. Call it after the routes are declared. A rule of the outer
 file for a route a group's guard judges is not taken either: move it to that
 group's file.
 
+A route mounted only behind a flag needs a rule built from the same flag: see
+[Routes mounted conditionally](alxia.md#routes-mounted-conditionally).
+
 ```ts
 expect(checkRoutes(policy, app)).toEqual([])
 ```
@@ -276,6 +279,9 @@ or outside the scope it was used in). The log line (or `onMismatch`) lists which
 **Fix:** run `checkRoutes(policy, app)` in a spec to find the rule. Also check
 the guard is given the app that serves the routes: see
 [a fork answers 503 policy-mismatch](#a-fork-answers-503-policy-mismatch).
+For a route that is mounted only behind a feature flag, build the rules from the
+same flag: see
+[Routes mounted conditionally](alxia.md#routes-mounted-conditionally).
 
 ### `503 { "code": "limix.errors.unavailable", "params": { "reason": "no-relation-checker" } }`
 
