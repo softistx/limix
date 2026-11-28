@@ -348,9 +348,14 @@ describe('a hand-built term with a malformed constant', () => {
 		} as never;
 	};
 
-	for (const value of ['', 1, null, ['main']]) {
-		it(`sends no query and refuses for const ${JSON.stringify(value)}, never falling back to the request`, async () => {
-			const forged = forge({ relation: 'view', type: 'doc', const: value });
+	const terms: object[] = [
+		...['', '  ', 1, null, ['main']].map((value) => ({ const: value })),
+		{ const: 'main', from: 'param.id' },
+		{ const: 'main', from: 'args.id' },
+	];
+	for (const extra of terms) {
+		it(`sends no query and refuses for ${JSON.stringify(extra)}, never falling back to the request`, async () => {
+			const forged = forge({ relation: 'view', type: 'doc', ...extra });
 			const { checker, calls } = recordingChecker();
 			const rest = await evaluateRest(forged, {
 				method: 'GET',

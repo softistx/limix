@@ -77,14 +77,17 @@ async function runRung(
 	const alternatives = rung.require.map((alternative) =>
 		alternative.map((term) => {
 			const from = term.from ?? env.defaultFrom;
-			// A constant never reads the request; a malformed one (a policy built by
-			// hand) names no object, so the term fails instead of falling back to it.
+			// A constant never reads the request. A malformed one, or one beside a
+			// `from` (a policy built by hand), names no object: the term fails, it
+			// never falls back to the request and never lets one key win.
 			const ids =
-				term.const !== undefined
-					? typeof term.const === 'string' && term.const !== ''
+				term.const === undefined
+					? readIds(env.roots, from)
+					: term.from === undefined &&
+							typeof term.const === 'string' &&
+							/\S/.test(term.const)
 						? [term.const]
-						: []
-					: readIds(env.roots, from);
+						: [];
 			const start = queries.length;
 			for (const id of ids) {
 				queries.push({
@@ -115,7 +118,9 @@ async function runRung(
 			note:
 				count === 0
 					? term.const !== undefined
-						? 'the `const` is not a non-empty string'
+						? term.from === undefined
+							? 'the `const` is not a non-empty string'
+							: '`const` and `from` are exclusive'
 						: `\`${from}\` resolved no object id`
 					: undefined,
 		})),

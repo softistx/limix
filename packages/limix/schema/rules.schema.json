@@ -298,7 +298,10 @@
 				}
 			},
 			"required": ["relation", "type"],
-			"additionalProperties": false
+			"additionalProperties": false,
+			"not": {
+				"required": ["const", "from"]
+			}
 		},
 		"__schema24": {
 			"type": "string",
@@ -334,7 +337,7 @@
 		},
 		"__schema29": {
 			"type": "string",
-			"minLength": 1
+			"pattern": "\\S"
 		},
 		"__schema30": {
 			"type": "string",
@@ -517,7 +520,10 @@
 				}
 			},
 			"required": ["relation", "type"],
-			"additionalProperties": false
+			"additionalProperties": false,
+			"not": {
+				"required": ["const", "from"]
+			}
 		},
 		"__schema48": {
 			"type": "string",
@@ -553,7 +559,7 @@
 		},
 		"__schema53": {
 			"type": "string",
-			"minLength": 1
+			"pattern": "\\S"
 		},
 		"__schema54": {
 			"type": "string",

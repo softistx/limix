@@ -5,6 +5,7 @@ import {
 	recordingChecker,
 	user,
 } from './evaluation.fixtures';
+import { explain } from './explain';
 import { evaluateField } from './field';
 import { evaluateRest } from './rest';
 
@@ -297,6 +298,51 @@ describe('a term with a constant object id', () => {
 		expect(calls[0]?.map((q) => q.object)).toEqual([
 			{ type: 'platform', id: 'main' },
 		]);
+	});
+
+	it('explains a malformed constant in a note and sends no query', async () => {
+		const base = policyOf({
+			global: { unmatched: 'deny' },
+			rest: {
+				'/p': {
+					GET: {
+						relations: [
+							{
+								require: [
+									[{ relation: 'edit', type: 'platform', const: 'main' }],
+								],
+							},
+						],
+					},
+				},
+			},
+		});
+		const route = base.restRoutesByMethod.get('GET')?.[0];
+		if (!route) throw new Error('expected a route');
+		const forge = (term: object) =>
+			({
+				...base,
+				restRoutesByMethod: new Map([
+					['GET', [{ ...route, rule: { relations: [{ require: [[term]] }] } }]],
+				]),
+			}) as never;
+		const { checker, calls } = recordingChecker();
+		const notes: (string | undefined)[] = [];
+		for (const extra of [{ const: '' }, { const: 'main', from: 'param.id' }]) {
+			const result = await explain(
+				forge({ relation: 'edit', type: 'platform', ...extra }),
+				{ method: 'GET', path: '/p', claims: user(), relations: checker },
+			);
+			notes.push(
+				result.steps.find((step) => step.kind === 'relations')?.terms?.[0]
+					?.note,
+			);
+		}
+		expect(notes).toEqual([
+			'the `const` is not a non-empty string',
+			'`const` and `from` are exclusive',
+		]);
+		expect(calls).toHaveLength(0);
 	});
 
 	it('refuses when the checker says no', async () => {

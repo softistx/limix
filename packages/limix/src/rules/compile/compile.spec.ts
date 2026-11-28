@@ -224,7 +224,7 @@ describe('compilePolicy', () => {
 		});
 
 		it('refuses an empty and a non-string `const`, with its path', () => {
-			for (const value of ['', 1]) {
+			for (const value of ['', '  ', 1]) {
 				expect(
 					issuesOf({ relation: 'edit', type: 'platform', const: value }),
 				).toEqual([

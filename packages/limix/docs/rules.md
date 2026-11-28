@@ -422,7 +422,7 @@ the second.
 
 A model with one object every role hangs off (a single `platform:main`) has no
 request value that holds its id. A term names it with `const`, a literal
-non-empty string, in place of `from`:
+non-blank string, in place of `from`:
 
 ```yaml
 /platform/settings:
@@ -446,7 +446,7 @@ non-empty string, in place of `from`:
 - The checker receives `{ type: 'platform', id: 'main' }`; the request never
   changes it. The route needs no `:id`, and the same term works on GraphQL.
 - `const` and `from` are exclusive: a term names its object id or reads it
-  from the request. Both, an empty `const` or a non-string one are refused when
+  from the request. Both, an empty, blank or non-string `const` is refused when
   the rules are parsed and again when the policy is compiled.
 - The check does not look at the request at all. Anyone who holds the relation
   on the singleton passes for every object the route serves, so use it for

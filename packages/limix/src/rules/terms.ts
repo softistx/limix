@@ -7,6 +7,7 @@ import {
 	ROLE_DOMAIN_HINT,
 	strict,
 } from './hints';
+import type { RelationTerm } from './types';
 
 /**
  * A list of alternatives in disjunctive normal form: the OUTER list is OR, each
@@ -61,8 +62,8 @@ function relationTerm(
 	idHelp: string,
 	idExamples: string[],
 	defaultFrom: string,
-) {
-	return strict(
+): z.ZodType<RelationTerm> {
+	const term = strict(
 		{
 			relation: z
 				.string()
@@ -84,7 +85,7 @@ function relationTerm(
 				.meta({ examples: idExamples }),
 			const: z
 				.string()
-				.min(1, { message: CONST_EMPTY_HINT })
+				.regex(/\S/, { message: CONST_EMPTY_HINT })
 				.optional()
 				.describe(
 					'A fixed object id, for a singleton object (one platform object). ' +
@@ -94,10 +95,14 @@ function relationTerm(
 				.meta({ examples: ['main'] }),
 		},
 		RELATION_TERM_HINTS,
-	).refine((term) => term.const === undefined || term.from === undefined, {
-		message: CONST_AND_FROM_HINT,
-		path: ['const'],
-	});
+	)
+		.refine((term) => term.const === undefined || term.from === undefined, {
+			message: CONST_AND_FROM_HINT,
+			path: ['const'],
+		})
+		.meta({ not: { required: ['const', 'from'] } });
+	// zod infers both keys optional; the refine makes them exclusive, as the type says.
+	return term as unknown as z.ZodType<RelationTerm>;
 }
 
 /** One rung of the relations ladder, built per transport: only the `from` grammar differs. */

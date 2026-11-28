@@ -86,6 +86,36 @@ describe('definePolicy', () => {
 		});
 	});
 
+	it('refuses a term with both const and from, at compile time', () => {
+		typeOnly(() => {
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				rest: {
+					'/a': {
+						GET: {
+							relations: [
+								{
+									require: [
+										[
+											// @ts-expect-error `const` and `from` are exclusive
+											{
+												relation: 'edit',
+												type: 'platform',
+												const: 'main',
+												from: 'param.id',
+											},
+										],
+									],
+								},
+							],
+						},
+					},
+				},
+			});
+		});
+	});
+
 	it('fails to compile on a typo beside a valid key', () => {
 		typeOnly(() => {
 			definePolicy({

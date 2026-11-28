@@ -169,15 +169,20 @@ describe('parseRules', () => {
 			]);
 		});
 
-		it('an empty const on a relation term', () => {
-			const term = { relation: 'edit', type: 'platform', const: '' };
-			const issues = issuesOf({
-				...base,
-				rest: { '/a': { GET: { relations: [{ require: [[term]] }] } } },
-			});
-			expect(issues.map((i) => i.path)).toEqual([
-				"rest['/a'].GET.relations[0].require[0][0].const",
-			]);
+		it('an empty or blank const on a relation term', () => {
+			for (const value of ['', '  ']) {
+				const term = { relation: 'edit', type: 'platform', const: value };
+				const issues = issuesOf({
+					...base,
+					rest: { '/a': { GET: { relations: [{ require: [[term]] }] } } },
+				});
+				expect(issues.map((i) => [i.path, i.message])).toEqual([
+					[
+						"rest['/a'].GET.relations[0].require[0][0].const",
+						'`const` must be a non-empty string',
+					],
+				]);
+			}
 		});
 
 		it('namespace and id on a relation term', () => {
