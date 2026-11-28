@@ -8,7 +8,12 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!**/dist", "!!.claude/worktrees"]
+		"includes": [
+			"**",
+			"!**/dist",
+			"!!.claude/worktrees",
+			"!**/matcher.differential.fixtures.json"
+		]
 	},
 	"formatter": {
 		"enabled": true,
