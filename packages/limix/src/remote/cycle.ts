@@ -1,5 +1,5 @@
 import { errors, type JWTVerifyGetKey } from 'jose';
-import type { Condition } from '../rules';
+import type { ConditionEntry } from '../rules';
 import { messageOf } from './deadline';
 import { RemotePolicyError } from './errors';
 import type { Holder } from './holder';
@@ -14,7 +14,7 @@ export interface CycleContext {
 	url: string;
 	token?: string | (() => string | Promise<string>);
 	typ: string;
-	conditions?: Readonly<Record<string, Condition>>;
+	conditions?: Readonly<Record<string, ConditionEntry>>;
 	audience: string;
 	issuer?: string;
 	trustedKeys?: string[];

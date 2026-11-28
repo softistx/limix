@@ -135,6 +135,32 @@ describe('remotePolicy: rules and conditions', () => {
 	});
 });
 
+describe('remotePolicy: object-form conditions', () => {
+	it('accepts { check, code } in the options and compiles the pulled rules with it', async () => {
+		const { policy } = await make(
+			{
+				conditions: {
+					open: { check: () => false, code: 'auth.errors.closed' },
+				},
+			},
+			async (p) => {
+				p.state.body = await p.sign({ ver: 1, rules: when('open') });
+				p.state.etag = '"w"';
+			},
+		);
+		track(policy);
+		await settled(policy);
+		const decision = await evaluateRest(policy, {
+			method: 'GET',
+			path: '/a',
+			claims: { authenticated: true },
+		});
+		expect(decision.allow ? null : decision.refusal.code).toBe(
+			'auth.errors.closed',
+		);
+	});
+});
+
 describe('remotePolicy: serving through an evaluator', () => {
 	it('refuses with limix.errors.unavailable while nothing is held, then serves, then fails closed past maxStaleMs', async () => {
 		const { policy, publisher, clock } = await make(

@@ -83,7 +83,7 @@ check and its readers agree. A token past its `exp` is returned with
 
 Options: `audience` (required), `issuer`, `typ` (default `DEFAULT_TYP`,
 `limix-rules+jwt`), `conditions` (default none: a rule naming a condition is
-refused) and `now` (milliseconds, default `Date.now`). `ALGORITHMS`, exported
+refused; an entry is a function or `{ check, code }`, see [`when`](rules.md#when)) and `now` (milliseconds, default `Date.now`). `ALGORITHMS`, exported
 beside it, lists the four algorithms a token may use.
 
 ```ts

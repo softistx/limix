@@ -2,7 +2,7 @@ import type { RulesIssue } from '../error';
 import { CONST_AND_FROM_HINT, CONST_EMPTY_HINT } from '../hints';
 import { DEFAULT_FROM } from '../terms';
 import type { GraphqlRule, RelationTerm, RestRule } from '../types';
-import type { CompiledCondition, ConditionEntry } from './types';
+import type { CompiledCondition, Condition, ConditionEntry } from './types';
 
 type Rule = RestRule | GraphqlRule;
 type Term = RelationTerm;
@@ -10,21 +10,41 @@ type Term = RelationTerm;
 /** The registry once checked: a malformed entry is `undefined`. */
 export type Registry = ReadonlyMap<string, CompiledCondition | undefined>;
 
-/** A registry entry is a function, or an object with a function `check` and, when given, a non-empty string `code`. */
-function isEntry(entry: unknown): entry is ConditionEntry {
-	if (typeof entry === 'function') return true;
-	if (typeof entry !== 'object' || entry === null) return false;
+/**
+ * Reads one registry entry once into a compiled condition, or the reason it is
+ * malformed. `check` and `code` are read a single time (a getter cannot answer
+ * differently after validation), and `check` is bound to the entry so a method
+ * that reads `this` works.
+ */
+function compileEntry(
+	name: string,
+	entry: unknown,
+): CompiledCondition | string {
+	if (typeof entry === 'function') {
+		return { name, check: entry as Condition };
+	}
+	const shape = 'a condition is a function or { check, code? }';
+	if (typeof entry !== 'object' || entry === null) return shape;
 	const { check, code } = entry as { check?: unknown; code?: unknown };
-	return (
-		typeof check === 'function' &&
-		(code === undefined || (typeof code === 'string' && code !== ''))
-	);
+	if (typeof check !== 'function') {
+		return `${shape}: \`check\` must be a function`;
+	}
+	if (code !== undefined && (typeof code !== 'string' || code === '')) {
+		return `${shape}: \`code\` must be a non-empty string`;
+	}
+	const run = check as Condition;
+	return {
+		name,
+		check: (context) => run.call(entry, context),
+		...(code === undefined ? {} : { code }),
+	};
 }
 
 /**
- * Checks every registered entry once, before the rules, and returns the valid
- * ones as compiled conditions by name. A malformed entry is one issue and
- * stays in the map as `undefined`, so a rule naming it adds no second one.
+ * Checks every registered entry once, before the rules (including one no rule
+ * names), and returns the valid ones as compiled conditions by name. A
+ * malformed entry is one issue and stays in the map as `undefined`, so a rule
+ * naming it adds no second one.
  */
 export function checkRegistry(
 	registry: Readonly<Record<string, ConditionEntry>>,
@@ -32,20 +52,12 @@ export function checkRegistry(
 ): Registry {
 	const compiled = new Map<string, CompiledCondition | undefined>();
 	for (const [name, entry] of Object.entries(registry)) {
-		if (!isEntry(entry)) {
-			issues.push({
-				path: `conditions.${name}`,
-				message: 'a condition is a function or { check, code? }',
-			});
+		const result = compileEntry(name, entry);
+		if (typeof result === 'string') {
+			issues.push({ path: `conditions.${name}`, message: result });
 			compiled.set(name, undefined);
-		} else if (typeof entry === 'function') {
-			compiled.set(name, { name, check: entry });
 		} else {
-			compiled.set(name, {
-				name,
-				check: entry.check,
-				...(entry.code === undefined ? {} : { code: entry.code }),
-			});
+			compiled.set(name, result);
 		}
 	}
 	return compiled;

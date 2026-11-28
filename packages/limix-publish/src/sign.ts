@@ -1,6 +1,7 @@
 import {
 	type CompiledPolicy,
 	type Condition,
+	type ConditionEntry,
 	compilePolicy,
 	LIMIX_FORMAT_VERSION,
 	parseRules,
@@ -38,7 +39,7 @@ export interface SignRulesOptions {
 	 * one object to both). When given, a rule naming another is refused; when
 	 * absent only the structure is checked.
 	 */
-	conditions?: readonly string[] | Readonly<Record<string, Condition>>;
+	conditions?: readonly string[] | Readonly<Record<string, ConditionEntry>>;
 }
 
 const accept: Condition = () => true;
@@ -63,7 +64,7 @@ function stubs(names: Iterable<string>): Record<string, Condition> {
 	return Object.fromEntries([...names].map((name) => [name, accept]));
 }
 
-/** The condition names to allow: a list, or the own function entries of a map. */
+/** The condition names to allow: a list, or the own function or object entries of a map. */
 function namesOf(
 	conditions: SignRulesOptions['conditions'],
 	parsed: unknown,
@@ -71,7 +72,9 @@ function namesOf(
 	if (conditions === undefined) return [...conditionNames(parsed)];
 	if (Array.isArray(conditions)) return conditions;
 	const map = conditions as Readonly<Record<string, unknown>>;
-	return Object.keys(map).filter((name) => typeof map[name] === 'function');
+	return Object.keys(map).filter(
+		(name) => typeof map[name] === 'function' || typeof map[name] === 'object',
+	);
 }
 
 /**

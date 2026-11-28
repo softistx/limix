@@ -165,6 +165,26 @@ describe('limixGraphql, setup', () => {
 		).toThrow(/outside `auth\.errors\.`/);
 	});
 
+	test('a condition code outside auth.errors. throws', () => {
+		const bad = compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'allow' },
+				graphql: { Query: { me: { when: ['gate'] } } },
+			}),
+			{ conditions: { gate: { check: () => true, code: 'app.x' } } },
+		);
+		const app = alxia();
+		expect(() =>
+			limixGraphql(app, {
+				schema: schema(),
+				limix: { policy: bad, claims: whoOf, app },
+			}),
+		).toThrow(
+			/limixGraphql\(\): the policy does not fit[\s\S]*"gate"'s code "app\.x"/,
+		);
+	});
+
 	test('a schema the policy does not fit is refused at setup by the field guard', () => {
 		const wrong = compilePolicy(
 			definePolicy({
