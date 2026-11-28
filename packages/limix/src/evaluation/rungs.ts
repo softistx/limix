@@ -70,27 +70,35 @@ export async function runRungs(
 	return ALLOW;
 }
 
-/** One rung: every query of every term goes to the checker in a single call. */
-async function runRung(
+interface Planned {
+	term: Term;
+	from: string;
+	count: number;
+	start: number;
+}
+
+/**
+ * The object ids one term asks about. A constant never reads the request. A
+ * malformed one, or one beside a `from` (a policy built by hand), names no
+ * object: the term fails, it never falls back to the request and never lets one
+ * key win.
+ */
+function idsOf(term: Term, from: string, roots: RuleEnv['roots']): string[] {
+	if (term.const === undefined) return readIds(roots, from);
+	return term.from === undefined && nonBlank(term.const) ? [term.const] : [];
+}
+
+/** Plans every term of a rung, pushing its queries onto `queries`. */
+function planTerms(
 	rung: Rung,
-	index: number,
 	subject: Subject,
-	checker: RelationChecker,
 	env: RuleEnv,
-): Promise<{ passed: boolean; step: Step }> {
-	const queries: RelationQuery[] = [];
-	const alternatives = rung.require.map((alternative) =>
+	queries: RelationQuery[],
+): Planned[][] {
+	return rung.require.map((alternative) =>
 		alternative.map((term) => {
 			const from = term.from ?? env.defaultFrom;
-			// A constant never reads the request. A malformed one, or one beside a
-			// `from` (a policy built by hand), names no object: the term fails, it
-			// never falls back to the request and never lets one key win.
-			const ids =
-				term.const === undefined
-					? readIds(env.roots, from)
-					: term.from === undefined && nonBlank(term.const)
-						? [term.const]
-						: [];
+			const ids = idsOf(term, from, env.roots);
 			const start = queries.length;
 			for (const id of ids) {
 				queries.push({
@@ -102,32 +110,56 @@ async function runRung(
 			return { term, from, count: ids.length, start };
 		}),
 	);
+}
+
+/** The note on a term that asked about no object. */
+function noObjectNote({ term, from }: Planned): string {
+	if (term.const === undefined) return `\`${from}\` resolved no object id`;
+	return term.from === undefined ? CONST_EMPTY_NOTE : CONST_AND_FROM_NOTE;
+}
+
+/** Reads the checker's answers back onto the planned terms, one step each. */
+function termSteps(
+	alternatives: readonly (readonly Planned[])[],
+	answers: readonly unknown[],
+): TermStep[][] {
+	return alternatives.map((alternative, alt) =>
+		alternative.map((planned) => {
+			const { term, from, count, start } = planned;
+			return {
+				label:
+					term.const !== undefined
+						? `${term.relation} on ${term.type} "${term.const}" (const)`
+						: `${term.relation} on ${term.type} from ${from}`,
+				passed:
+					count > 0 &&
+					answers
+						.slice(start, start + count)
+						.every((answer) => answer === true),
+				alternative: alt,
+				note: count === 0 ? noObjectNote(planned) : undefined,
+			};
+		}),
+	);
+}
+
+/** One rung: every query of every term goes to the checker in a single call. */
+async function runRung(
+	rung: Rung,
+	index: number,
+	subject: Subject,
+	checker: RelationChecker,
+	env: RuleEnv,
+): Promise<{ passed: boolean; step: Step }> {
+	const queries: RelationQuery[] = [];
+	const alternatives = planTerms(rung, subject, env, queries);
 	const answers = queries.length > 0 ? await checker.check(queries) : [];
 	if (!Array.isArray(answers) || answers.length !== queries.length) {
 		throw new Error(
 			`limix: the RelationChecker answered ${Array.isArray(answers) ? answers.length : 'nothing'} for ${queries.length} queries; it must return one boolean per query, in order`,
 		);
 	}
-	const terms: TermStep[][] = alternatives.map((alternative, alt) =>
-		alternative.map(({ term, from, count, start }) => ({
-			label:
-				term.const !== undefined
-					? `${term.relation} on ${term.type} "${term.const}" (const)`
-					: `${term.relation} on ${term.type} from ${from}`,
-			passed:
-				count > 0 &&
-				answers.slice(start, start + count).every((answer) => answer === true),
-			alternative: alt,
-			note:
-				count === 0
-					? term.const !== undefined
-						? term.from === undefined
-							? CONST_EMPTY_NOTE
-							: CONST_AND_FROM_NOTE
-						: `\`${from}\` resolved no object id`
-					: undefined,
-		})),
-	);
+	const terms = termSteps(alternatives, answers);
 	const passed = terms.some(
 		(alternative) =>
 			alternative.length > 0 && alternative.every((term) => term.passed),
