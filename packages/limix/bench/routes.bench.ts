@@ -1,18 +1,16 @@
 /**
- * Compares three ways to match REST route patterns, on ~300 realistic routes
+ * Compares two ways to match REST route patterns, on ~300 realistic routes
  * and 10,000 first-match lookups (the scan `findRoute` does):
  *
- *   (a) path-to-regexp v8, the baseline (a root devDependency, for this
- *       script only: the package no longer depends on it),
- *   (b) `URLPattern`, the web standard (the rules syntax translated to it),
- *   (c) the in-house compiler of `src/rules/compile/matcher.ts`.
+ *   (a) `URLPattern`, the web standard (the rules syntax translated to it),
+ *       the baseline when the runtime has it,
+ *   (b) the in-house compiler of `src/rules/compile/matcher.ts`.
  *
  * Run with `bun run packages/limix/bench/routes.bench.ts` or, on Node >= 23.8
  * (global `URLPattern`, and a TypeScript loader such as `--experimental-strip-types`),
  * `node --experimental-strip-types packages/limix/bench/routes.bench.ts`.
  * Not shipped: outside `src/`, and not in `files`.
  */
-import { match as ptrMatch } from 'path-to-regexp';
 import { compileMatcher } from '../src/rules/compile/matcher';
 import { type PatternToken, parsePattern } from '../src/rules/compile/pattern';
 
@@ -102,8 +100,7 @@ function toUrlPattern(pattern: string): string {
 }
 
 const strategies: Record<string, ((pattern: string) => Lookup) | undefined> = {
-	'(a) path-to-regexp v8': (p) => ptrMatch(p, { decode: decodeURIComponent }),
-	'(b) URLPattern':
+	'(a) URLPattern':
 		typeof URLPattern === 'function'
 			? (p) => {
 					const urlPattern = new URLPattern(
@@ -113,7 +110,7 @@ const strategies: Record<string, ((pattern: string) => Lookup) | undefined> = {
 					return (path) => urlPattern.exec({ pathname: path });
 				}
 			: undefined,
-	'(c) in-house RegExp': compileMatcher,
+	'(b) in-house RegExp': compileMatcher,
 };
 
 const median = (values: number[]) =>
@@ -169,7 +166,7 @@ console.log(`${runtime}: ${patterns.length} routes, ${paths.length} lookups\n`);
 const results = Object.entries(strategies).flatMap(([name, compile]) =>
 	compile ? [run(name, compile, patterns, paths)] : [],
 );
-if (!strategies['(b) URLPattern'])
+if (!strategies['(a) URLPattern'])
 	console.log('URLPattern: not available in this runtime\n');
 const baseline = results[0];
 console.log(
