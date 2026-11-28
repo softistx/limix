@@ -1,5 +1,50 @@
 # @softistx/limix-alxia
 
+## 0.4.0
+
+### Minor Changes
+
+- [#96](https://github.com/softistx/limix/pull/96) [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba) Thanks [@SteveGT96](https://github.com/SteveGT96)! - limix: exports `opensToAll(rule)` (a rule that is `public` and nothing else) and `isConditionEntry(value)` (what `compilePolicy` takes as a condition). Any `unmatched` value but `allow` now denies, so a hand-built policy cannot open the routes by a typo. A blank refusal code, on a condition or a relation rung, is refused, an `undefined` entry of the conditions map is skipped, and a throwing entry is reported with its condition's name (`isConditionEntry` answers false for it). A hand-built rung with a blank `code` is refused by `compilePolicy` too, and `coverage` counts an uncovered operation as refused for any `unmatched` but `allow`.
+  
+  limix-graxia: a new `fits(policy)` option lets a host judge each policy a source holds (a rejected one answers 503 `policy-mismatch`). A `mapRefusal` answer takes `params` (`null` drops them, an object replaces them), its `status` must be an HTTP error status (400 to 599) or it throws, and it is not called when the operation has no context.
+  
+  limix-alxia: a source policy holding a bad refusal code answers 503 `policy-mismatch` on GraphQL as on REST, until a valid policy is swapped in (a static one is still refused at setup), and `onMismatch` hears it once for the options `limixGuard` and `limixGraphql` share. `limixGraphql` words its `nonNull` and `statusExtension` option errors with its own prefix, and honours `params` from a REST `mapRefusal`.
+  
+  limix-publish: `signRules` takes the same condition entries core accepts.
+  
+  Part of [#13](https://github.com/softistx/limix/issues/13).
+
+- [#96](https://github.com/softistx/limix/pull/96) [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba) Thanks [@SteveGT96](https://github.com/SteveGT96)! - limix: a `when` condition can be registered as `{ check, code }` (type `ConditionEntry`), so its refusal carries a code of its own; a bare function still works. A failing condition answers 403 with its `code`, or `auth.errors.forbidden` without one, and `params: { condition: '<name>' }` either way; the code never changes the decision or the status. An entry that is neither a function nor `{ check: function, code?: non-blank string }` throws a `RulesError` at `conditions.<name>`, and `explain` shows the code on the failing term (`TermStep` gains an optional `code`).
+  
+  limix-alxia: a condition code outside `auth.errors.` is reported as a new `condition-code` `RouteIssueKind` (a member added to a union: handle an unknown kind), and `limixGuard` and `limixGraphql` refuse such a static policy at setup.
+  
+  limix-graxia: docs only, `mapRefusal` branching on `params.condition`.
+  
+  limix-publish: `signRules` takes `{ check, code? }` entries in its `conditions` map too.
+  
+  Note for hosts: `params.condition` reaches the client, so a condition's name is visible; `mapRefusal` can drop it (answer `params: null`).
+  
+  Fixes [#79](https://github.com/softistx/limix/issues/79).
+
+- [#96](https://github.com/softistx/limix/pull/96) [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Breaking for direct `refusalError` callers: pass `ctx` beside `mapRefusal`.
+  
+  `mapRefusal` of limix-graxia gets the context of the refusal's own operation as a third argument, `(refusal, at, ctx)`, so a refusal can be worded for its caller (their language, say). A function of two arguments still works. `MapRefusal` takes the context type, `MapRefusal<Ctx extends object = Empty>`, and `LimixGraxiaOptions<Ctx>.mapRefusal` is `MapRefusal<Ctx>`. `refusalError` and `RefusalErrorOptions` are generic in `Ctx`: a `mapRefusal` comes with a `ctx` of the same type. limix-alxia's `LimixGraphqlExtras<Ctx>.mapRefusal` is `MapRefusal<ServerContext<Ctx>>`, so `limixGraphql` hands it the request context. Fixes [#80](https://github.com/softistx/limix/issues/80).
+
+- [#96](https://github.com/softistx/limix/pull/96) [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba) Thanks [@SteveGT96](https://github.com/SteveGT96)! - A refusal's GraphQL error can drop `extensions.status`: pass `statusExtension: false` to `guardSchema` and `limixGraxia` (and to `limixGraphql` in limix-alxia), for an API whose clients expect only the other extensions. `code` and `params` stay, and a refused top-level field still answers its HTTP status through `extensions.http`, so the response status is unchanged. `refusalError` takes the same option. The default is `true`, so nothing changes unless you set it; anything but a boolean throws "`statusExtension` is a boolean". Fixes [#83](https://github.com/softistx/limix/issues/83).
+
+### Patch Changes
+
+- [#96](https://github.com/softistx/limix/pull/96) [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Document the routes mounted conditionally: the guide's "Routes mounted conditionally" section builds the REST rules from the same flags that mount the routes (with a checked example and a `checkRoutes` spec run for every flag combination), and the `unmatched-rule` and `policy-mismatch` troubleshooting entries link to it. Fixes [#81](https://github.com/softistx/limix/issues/81).
+
+- [#96](https://github.com/softistx/limix/pull/96) [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Read the claims only when the matched rule needs the caller. `evaluateRest`, `evaluateField` and `explain` take `claims` as a `ClaimsInput`, an object or a function (sync or async), called at most once per evaluation and never for a rule that is `public` and nothing else, nor under `unmatched: allow`. A function that resolves to a non-object throws a `TypeError`. `limixGuard` and `guardSchema` pass their `claims` option this way, so a public route or field no longer runs it.
+  
+  Behaviour change: a `claims` function that refused (a `TenancyError` for an unknown tenant) on a public route or under `unmatched: allow` no longer runs there. A tenant check that must hold on public routes too belongs in a middleware before the guard.
+  
+  Fixes [#84](https://github.com/softistx/limix/issues/84).
+- Updated dependencies [[`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba)]:
+  - @softistx/limix@0.9.0
+  - @softistx/limix-graxia@0.4.0
+
 ## 0.3.4
 
 ### Patch Changes
