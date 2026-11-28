@@ -153,6 +153,22 @@ function nameBareWildcards(source: string): string {
 	return out;
 }
 
+/**
+ * path-to-regexp 9 made an ambiguous match greedy on the LAST parameter or
+ * wildcard (`/:file.:ext` on `/foo.json.html` gives `ext = json.html`); 8 made
+ * the first one greedy. The in-house matcher keeps the 8 semantics (the port
+ * is of 8.4.2), so a pattern with two or more parameters in a segment, or two
+ * or more wildcards, can split a path differently, or match where the other
+ * refuses, and is left out of the comparison. Single-parameter patterns are
+ * unambiguous and still compared. The other 9.0 change, no extra optional
+ * trailing delimiter after an explicit one (`/foo/`), is not reached by the
+ * generated patterns, which write no trailing delimiter.
+ */
+function ambiguousSinceV9(source: string): boolean {
+	const bare = source.replace(/\\./g, '');
+	return (bare.match(/\*/g) ?? []).length > 1 || /:[^/]*:/.test(bare);
+}
+
 type Outcome =
 	| { kind: 'refused' }
 	| { kind: 'error'; name: string }
@@ -191,7 +207,7 @@ function run(
 	}
 }
 
-describe('compileMatcher against path-to-regexp v8', () => {
+describe('compileMatcher against path-to-regexp v9', () => {
 	it('agrees on result, refusal, error kind and null-prototype params', () => {
 		let compared = 0;
 		let matched = 0;
@@ -201,6 +217,7 @@ describe('compileMatcher against path-to-regexp v8', () => {
 			const source = pattern();
 			if (seen.has(source)) continue;
 			seen.add(source);
+			if (ambiguousSinceV9(source)) continue;
 			let reference: ((path: string) => unknown) | undefined;
 			let referenceError: unknown;
 			try {

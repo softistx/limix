@@ -2,7 +2,7 @@
  * Compares three ways to match REST route patterns, on ~300 realistic routes
  * and 10,000 first-match lookups (the scan `findRoute` does):
  *
- *   (a) path-to-regexp v8, the baseline (a root devDependency, for this
+ *   (a) path-to-regexp v9, the baseline (a root devDependency, for this
  *       script only: the package no longer depends on it),
  *   (b) `URLPattern`, the web standard (the rules syntax translated to it),
  *   (c) the in-house compiler of `src/rules/compile/matcher.ts`.
@@ -102,7 +102,7 @@ function toUrlPattern(pattern: string): string {
 }
 
 const strategies: Record<string, ((pattern: string) => Lookup) | undefined> = {
-	'(a) path-to-regexp v8': (p) => ptrMatch(p, { decode: decodeURIComponent }),
+	'(a) path-to-regexp v9': (p) => ptrMatch(p, { decode: decodeURIComponent }),
 	'(b) URLPattern':
 		typeof URLPattern === 'function'
 			? (p) => {
