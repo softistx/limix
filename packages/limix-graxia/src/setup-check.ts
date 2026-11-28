@@ -10,9 +10,26 @@ const readsSource = (policy: CompiledPolicy, type: string, field: string) =>
 	) === true;
 
 /**
+ * A rule that is `public` and nothing else never refuses, so the non-null check
+ * has nothing to guard there. The same predicate as the public shortcut of
+ * `@softistx/limix`'s rule evaluation: a hand-built `roles: []` refuses everyone
+ * and is not exempt.
+ */
+const opensToAll = (policy: CompiledPolicy, type: string, field: string) => {
+	const rule = entryOf(policy, type, field)?.rule;
+	return (
+		rule?.public === true &&
+		!rule.roles &&
+		!rule.permissions &&
+		!rule.when?.length &&
+		!rule.relations?.length
+	);
+};
+
+/**
  * What a static policy cannot get right against this schema, before any request:
  * a rule on an unknown or non-object type or an unknown field, a non-null named
- * field or one a `Type.*` covers (a refusal would null its parent) and a subscription rule reading `source.`
+ * field or one a `Type.*` covers, unless its rule is public (a refusal would null its parent) and a subscription rule reading `source.`
  * (a subscription starts with no source). Throws one TypeError listing them all.
  */
 export function checkPolicy(
@@ -38,7 +55,11 @@ export function checkPolicy(
 				// A wildcard stands for every field without a rule of its own.
 				for (const covered of Object.values(fields)) {
 					if (Object.hasOwn(rules, covered.name)) continue;
-					if (nonNull === 'refuse' && covered.type instanceof GraphQLNonNull) {
+					if (
+						nonNull === 'refuse' &&
+						covered.type instanceof GraphQLNonNull &&
+						!opensToAll(policy, typeName, '*')
+					) {
 						problems.push(
 							`${typeName}.*: covers ${typeName}.${covered.name}, which is non-null, so a refusal would null its parent; make it nullable, or pass \`nonNull: 'allow'\``,
 						);
@@ -50,7 +71,8 @@ export function checkPolicy(
 					problems.push(`${typeName}.${field}: the type has no such field`);
 				} else if (
 					nonNull === 'refuse' &&
-					found.type instanceof GraphQLNonNull
+					found.type instanceof GraphQLNonNull &&
+					!opensToAll(policy, typeName, field)
 				) {
 					problems.push(
 						`${typeName}.${field}: is non-null, so a refusal would null its parent; make it nullable, or pass \`nonNull: 'allow'\``,

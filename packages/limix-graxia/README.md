@@ -142,6 +142,7 @@ printSchemaFor(schema, { can: canOf({ authenticated: true, scope: 'books:read' }
   the plugin refuses to start otherwise, since the original's fields are open.
 - A static policy refuses a named non-null field at `guardSchema` (a refusal
   would null its parent): make the field nullable, or pass `nonNull: 'allow'`.
+  A `public: true` rule is exempt, since it never refuses.
 - A policy source passes every field the snapshot has no rule on, root fields
   under `unmatched: deny` excepted. A held policy that does not fit the schema
   is refused 503 `policy-mismatch`

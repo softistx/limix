@@ -283,6 +283,12 @@ throws at setup for any named non-null field, with a message naming the field
 and both cures: make it nullable, or pass `nonNull: 'allow'` when the null
 parent is what you want.
 
+A `public: true` rule is exempt: a static public rule never refuses, so a
+public `health: String!` root field passes under `'refuse'` and the check keeps
+guarding every other non-null field. The exemption covers a rule that is
+`public` and nothing else; a hand-built rule with `roles`, `permissions`, `when`
+or `relations` beside `public` can still refuse and is checked.
+
 ```ts
 guardSchema(schema, { ...options, nonNull: 'allow' })
 ```
@@ -302,8 +308,10 @@ graphql:
 Note.*: covers Note.id, which is non-null, so a refusal would null its parent; make it nullable, or pass `nonNull: 'allow'`
 ```
 
-Make the field nullable, or pass `nonNull: 'allow'`. A field with a rule of its
-own is checked as a named field, not as part of the wildcard.
+Make the field nullable, or pass `nonNull: 'allow'`. A public wildcard covers its
+non-null fields without a message. A field with a rule of its own is checked as
+a named field, not as part of the wildcard, so a non-public rule of its own under
+a public wildcard is still refused.
 
 A policy source is not checked for non-null fields (it may hold nothing yet):
 to keep the check, run `guardSchema(schema, { ...options, policy: compiledFile })`
@@ -358,7 +366,7 @@ it found:
 - a rule on a type that is not an object type (an interface, union, input,
   scalar or enum);
 - a rule on a field the type does not have;
-- a named non-null field, or one a `Type.*` rule covers, unless `nonNull: 'allow'`;
+- a named non-null field, or one a `Type.*` rule covers, unless its rule is public or `nonNull: 'allow'`;
 - a Subscription rule with a relation that reads `source.`.
 
 `guardSchema` also throws when handed a schema it already produced, and, for a
