@@ -56,14 +56,14 @@ export const DEFAULT_FROM = {
 /** How a failed relations rung is answered when it names no `onDeny`. */
 export const DEFAULT_ON_DENY = 'NOT_FOUND' as const;
 
-/** One relation term: the caller must hold `relation` on an object of `type`. */
-function relationTerm(
+/** The keys of a relation term, before the exclusion of `const` and `from` is checked. */
+export function relationTermObject(
 	idPattern: RegExp,
 	idHelp: string,
 	idExamples: string[],
 	defaultFrom: string,
-): z.ZodType<RelationTerm> {
-	const term = strict(
+) {
+	return strict(
 		{
 			relation: z
 				.string()
@@ -95,7 +95,17 @@ function relationTerm(
 				.meta({ examples: ['main'] }),
 		},
 		RELATION_TERM_HINTS,
-	)
+	);
+}
+
+/** One relation term: the caller must hold `relation` on an object of `type`. */
+function relationTerm(
+	idPattern: RegExp,
+	idHelp: string,
+	idExamples: string[],
+	defaultFrom: string,
+): z.ZodType<RelationTerm> {
+	const term = relationTermObject(idPattern, idHelp, idExamples, defaultFrom)
 		.refine((term) => term.const === undefined || term.from === undefined, {
 			message: CONST_AND_FROM_HINT,
 			path: ['const'],
