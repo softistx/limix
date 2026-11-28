@@ -49,6 +49,7 @@ export function graphqlApp(
 	extra: Partial<LimixAlxiaOptions<{ request: Request }>> = {},
 	graphqlExtra: {
 		mapRefusal?: MapRefusal<ServerContext<Empty>>;
+		statusExtension?: boolean;
 		nonNull?: 'allow' | 'refuse';
 	} = {},
 ) {

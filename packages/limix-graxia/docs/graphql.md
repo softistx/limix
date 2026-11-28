@@ -51,6 +51,7 @@ interface LimixGraxiaOptions<Ctx extends object = Empty> {
   relations?: RelationChecker | ((ctx: Ctx) => RelationChecker)
   mapRefusal?: MapRefusal<Ctx>  // (refusal: Refusal, at: RefusalAt, ctx: Ctx) => RefusalAnswer | undefined
   nonNull?: 'refuse' | 'allow'
+  statusExtension?: boolean
   onUnavailable?: () => void
 }
 ```
@@ -64,6 +65,7 @@ A bare `LimixGraxiaOptions` means a context that reads nothing.
 | `relations` | `RelationChecker \| (ctx) => RelationChecker` | none | Answers the rules' relation checks, for instance `janusRelations()` of `@softistx/limix-janus`. A function of the context is called once per operation with the plugin, once per governed field without it. A static policy whose rules use relations throws at setup without it |
 | `mapRefusal` | `(refusal, at, ctx) => { code?, message?, status? } \| undefined` | none | Rewords a refusal's code, message or status; `ctx` is the context of the operation the refusal belongs to. Return `undefined` to keep it |
 | `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | What a static policy does with a named non-null field, see [the non-null rule](#the-non-null-rule) |
+| `statusExtension` | `boolean` | `true` | `false` leaves `extensions.status` off every refusal, for an API whose clients expect only the other extensions; see [Refusals and their extensions](#refusals-and-their-extensions). Anything but a boolean throws at setup |
 | `onUnavailable` | `() => void` | none | Called once each time a policy source stops holding a policy |
 
 ## Claims through the graxia `context` option
@@ -173,9 +175,20 @@ A refused field throws a `GraphQLError` whose message is the refusal's code.
 | Extension | When | Value |
 | --- | --- | --- |
 | `code` | always | `auth.errors.unauthenticated` (401), `auth.errors.forbidden` (403), `auth.errors.not-found` (404), a rule's own `auth.errors.*` code (a relation rung's, or a `when` condition's registered `code`), or `limix.errors.unavailable` (503) |
-| `status` | always | The refusal's HTTP status |
+| `status` | unless `statusExtension: false` | The refusal's HTTP status |
 | `params` | when there are some | For instance `{ reason: 'no-policy' }` on a 503, or `{ condition: 'emailProved' }` on a 403 from a failing `when` condition (the name reaches the client) |
 | `http` | only for a refused top-level field of the operation | `{ status }`, and `headers: { 'retry-after': '5' }` on a 503. graxia answers that HTTP status |
+
+Pass `statusExtension: false` to leave `status` off every refusal, those a
+resolver threw included. `code`, `params` and `http` stay, so a refused
+top-level field still answers its HTTP status (the `status` of `http` is
+unchanged, as is a `mapRefusal`'s):
+
+```ts
+guardSchema(schema, { ...options, statusExtension: false })
+// plugins: [limixGraxia({ ...options, statusExtension: false })]  (the same options)
+// { "extensions": { "code": "auth.errors.forbidden" } }, still HTTP 403 at the top level
+```
 
 A refusal on a nested field carries no `http`: the response stays a `200` with
 partial data and the error at its path. "Nested" is decided per call, by where

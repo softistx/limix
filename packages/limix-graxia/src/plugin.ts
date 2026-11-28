@@ -41,7 +41,14 @@ export function limixGraxia<Ctx extends object = Empty>(
 		state.set(CONTEXT, ctx);
 		return (done: OnExecuteDone) => {
 			if (done.result !== undefined) {
-				done.setResult(remapPayload(done.result, options.mapRefusal, ctx));
+				done.setResult(
+					remapPayload(
+						done.result,
+						options.mapRefusal,
+						ctx,
+						options.statusExtension,
+					),
+				);
 			}
 		};
 	};
@@ -75,6 +82,7 @@ export function limixGraxia<Ctx extends object = Empty>(
 				chunk,
 				ctx === undefined ? undefined : options.mapRefusal,
 				ctx,
+				options.statusExtension,
 			);
 			if (next !== chunk) setChunk(next);
 		},

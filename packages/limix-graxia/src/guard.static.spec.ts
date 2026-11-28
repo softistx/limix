@@ -120,6 +120,19 @@ describe('guardSchema, static policy', () => {
 		expect(result.errors?.[0]?.extensions?.['status']).toBe(418);
 	});
 
+	test('statusExtension: false drops extensions.status and keeps http.status on a refused field', async () => {
+		const schema = guardSchema(fixtureSchema(), {
+			policy,
+			claims: () => claims.anon,
+			statusExtension: false,
+		});
+		const result = await run(schema, '{ me secret }', {});
+		expect(result.errors?.map((e) => e.extensions)).toEqual([
+			{ code: 'auth.errors.unauthenticated', http: { status: 401 } },
+			{ code: 'auth.errors.unauthenticated', http: { status: 401 } },
+		]);
+	});
+
 	test('without the plugin mapRefusal sees the resolver context of its own call', async () => {
 		const schema = guardSchema(fixtureSchema(), {
 			policy,

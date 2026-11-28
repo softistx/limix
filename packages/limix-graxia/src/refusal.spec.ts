@@ -30,6 +30,52 @@ describe('refusalError', () => {
 		).toBeUndefined();
 	});
 
+	test('statusExtension: false drops extensions.status and keeps code, params and http.status', () => {
+		const down = new LimixRefusal('limix.errors.unavailable', 503, {
+			reason: 'no-policy',
+		});
+		const { extensions } = refusalError(down, {
+			at: { type: 'Query', field: 'me', root: true },
+			statusExtension: false,
+		});
+		expect(extensions).toEqual({
+			code: 'limix.errors.unavailable',
+			params: { reason: 'no-policy' },
+			http: { status: 503, headers: { 'retry-after': '5' } },
+		});
+		expect(
+			refusalError(forbidden, {
+				at: { type: 'Query', field: 'me', root: true },
+				statusExtension: false,
+			}).extensions,
+		).toEqual({ code: 'auth.errors.forbidden', http: { status: 403 } });
+		expect(
+			refusalError(forbidden, {
+				at: { type: 'Note', field: 'body', root: false },
+				statusExtension: false,
+			}).extensions,
+		).toEqual({ code: 'auth.errors.forbidden' });
+	});
+
+	test('statusExtension: false keeps the mapped status in http.status', () => {
+		const { extensions } = refusalError(forbidden, {
+			at: { type: 'Query', field: 'me', root: true },
+			statusExtension: false,
+			mapRefusal: () => ({ status: 418 }),
+			ctx: {},
+		});
+		expect(extensions).toEqual({
+			code: 'auth.errors.forbidden',
+			http: { status: 418 },
+		});
+	});
+
+	test('statusExtension: true or left out keeps extensions.status', () => {
+		expect(
+			refusalError(forbidden, { statusExtension: true }).extensions['status'],
+		).toBe(403);
+	});
+
 	test('an explicit top-level flag decides the HTTP status over the root flag', () => {
 		const at = { type: 'Query', field: 'me', root: true };
 		expect(

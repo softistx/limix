@@ -209,6 +209,48 @@ describe('limixGraxia()', () => {
 		});
 	});
 
+	test('statusExtension: false also drops extensions.status of a refusal a resolver threw, and keeps the HTTP status', async () => {
+		const schema = fixtureSchema();
+		const field = schema.getQueryType()?.getFields()['free'];
+		if (field) {
+			field.resolve = (() => {
+				throw new LimixRefusal('auth.errors.forbidden', 403);
+			}) as never;
+		}
+		const options = {
+			policy,
+			claims: claimsOfRequest,
+			statusExtension: false,
+		};
+		const graxia = createGraxia({
+			schema: guardSchema(schema, options),
+			plugins: [limixGraxia(options)],
+			context: ({ request }: { request: Request }) => ({ request }),
+			onUnexpected: false,
+		});
+		const response = await post(graxia, '{ free }');
+		expect(response.status).toBe(403);
+		const body = (await response.json()) as {
+			errors: { extensions: Record<string, unknown> }[];
+		};
+		// graxia consumes `extensions.http` into the response status.
+		expect(body.errors[0]?.extensions).toEqual({
+			code: 'auth.errors.forbidden',
+		});
+	});
+
+	test('statusExtension: false drops extensions.status of a guarded field and keeps the HTTP status', async () => {
+		const response = await post(server({ statusExtension: false }), '{ me }');
+		expect(response.status).toBe(401);
+		const body = (await response.json()) as {
+			errors: { extensions: Record<string, unknown> }[];
+		};
+		expect(body.errors[0]?.extensions['status']).toBeUndefined();
+		expect(body.errors[0]?.extensions['code']).toBe(
+			'auth.errors.unauthenticated',
+		);
+	});
+
 	test('a refusal a resolver threw sees the context of its own operation, even with two in flight', async () => {
 		const schema = fixtureSchema();
 		const field = schema.getQueryType()?.getFields()['free'];

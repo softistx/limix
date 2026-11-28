@@ -9,6 +9,8 @@ export type RefusalErrorOptions<Ctx extends object = Empty> = {
 	at?: RefusalAt | undefined;
 	/** Whether the field is a top-level field of the operation (its HTTP status applies); defaults to `at.root`. */
 	topLevel?: boolean | undefined;
+	/** `false` leaves `extensions.status` out (`code`, `params` and the top-level `http.status` stay); defaults to `true`. */
+	statusExtension?: boolean | undefined;
 } & (
 	| {
 			mapRefusal?: undefined;
@@ -25,7 +27,7 @@ export type RefusalErrorOptions<Ctx extends object = Empty> = {
 
 /**
  * A refusal as a GraphQL error: the message is the code, `extensions.code` and
- * `status` carry it, `params` when there are some. A refused TOP-LEVEL field of
+ * `status` (unless `statusExtension` is `false`) carry it, `params` when there are some. A refused TOP-LEVEL field of
  * the operation also asks for its HTTP status (`extensions.http`, a 503 with
  * `retry-after`); a nested refusal keeps the partial-data response at 200, a
  * root-type field reached through another field included. `topLevel` says which
@@ -52,7 +54,7 @@ export function refusalError<Ctx extends object = Empty>(
 	return new GraphQLError(mapped?.message ?? code, {
 		extensions: {
 			code,
-			status,
+			...(options.statusExtension === false ? {} : { status }),
 			...(params ? { params: refusal.params } : {}),
 			...(topLevel
 				? {
