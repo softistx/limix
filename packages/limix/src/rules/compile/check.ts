@@ -85,7 +85,12 @@ export function checkRegistry(
  * `compilePolicy` takes as a `conditions` value, for callers that list names.
  */
 export function isConditionEntry(entry: unknown): entry is ConditionEntry {
-	return typeof compileEntry('', entry) !== 'string';
+	try {
+		return typeof compileEntry('', entry) !== 'string';
+	} catch {
+		// A throwing getter is no entry: fail closed, so signing refuses it.
+		return false;
+	}
 }
 
 /** Resolves `when` names to conditions, recording the unknown ones. */
@@ -191,7 +196,7 @@ export function checkParams(
 
 /**
  * A relation term names its object id by `const` or by `from`, never both, and
- * a `const` is a non-blank string. The schema says so too; a policy built by
+ * a `const` is a non-blank string; a rung's `code` is non-blank too. The schema says so too; a policy built by
  * hand skips the schema, so the compiler checks again.
  */
 export function checkTerms(
@@ -199,6 +204,14 @@ export function checkTerms(
 	where: string,
 	issues: RulesIssue[],
 ): void {
+	for (const [rungIndex, rung] of (rule.relations ?? []).entries()) {
+		if (rung.code !== undefined && !nonBlank(rung.code)) {
+			issues.push({
+				path: `${where}.relations[${rungIndex}].code`,
+				message: CODE_BLANK_HINT,
+			});
+		}
+	}
 	eachTerm(rule, where, (term, path) => {
 		if (term.const === undefined) return;
 		if (!nonBlank(term.const)) {

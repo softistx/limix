@@ -278,3 +278,16 @@ describe('coverage: operations a pattern hit leaves partly open', () => {
 		}
 	});
 });
+
+describe('coverage: a hand-built unmatched', () => {
+	it('counts any value but allow as refused, as the guard does', () => {
+		const built = policyOf({
+			global: { unmatched: 'allow' },
+			rest: { '/a': { GET: { public: true } } },
+		});
+		const typo = { ...built, global: { ...built.global, unmatched: 'dney' } };
+		const report = coverage(typo as never, [rest('GET', '/b')]);
+		expect(report.operations[0]).toMatchObject({ unmatched: 'deny' });
+		expect(report.summary).toMatchObject({ refused: 1, open: 0 });
+	});
+});

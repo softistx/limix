@@ -553,3 +553,37 @@ describe('compilePolicy: a flat key', () => {
 		);
 	});
 });
+
+describe('compilePolicy: a hand-built rung', () => {
+	it('refuses a blank code, as the schema does', () => {
+		for (const code of ['', '  ']) {
+			const rules = {
+				limix: 1,
+				global: { unmatched: 'deny' },
+				rest: {
+					'/a': {
+						GET: {
+							authenticated: true,
+							relations: [
+								{ require: [[{ relation: 'view', type: 'doc' }]], code },
+							],
+						},
+					},
+				},
+				graphql: {
+					Query: {
+						a: {
+							authenticated: true,
+							relations: [
+								{ require: [[{ relation: 'view', type: 'doc' }]], code },
+							],
+						},
+					},
+				},
+			};
+			expect(() => compilePolicy(rules as never)).toThrow(
+				/relations\[0\]\.code.*non-blank/s,
+			);
+		}
+	});
+});

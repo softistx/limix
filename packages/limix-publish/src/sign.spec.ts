@@ -286,6 +286,20 @@ describe('signRules', () => {
 			}
 		});
 
+		it('does not take an entry with a throwing getter for a name', async () => {
+			const rules = {
+				...RULES,
+				rest: { '/a': { GET: { authenticated: true, when: ['x'] } } },
+			};
+			const x = {
+				get check(): never {
+					throw new Error('boom');
+				},
+			};
+			const error = await refused(rules, { conditions: { x } as never });
+			expect(error).toBeInstanceOf(RulesError);
+		});
+
 		it('gives the same result for the array and the map form', async () => {
 			const rules = {
 				...RULES,
