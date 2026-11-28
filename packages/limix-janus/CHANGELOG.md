@@ -1,5 +1,12 @@
 # @softistx/limix-janus
 
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [[`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba), [`ba6faf2`](https://github.com/softistx/limix/commit/ba6faf21779d79456b3554f72478e6d0e2d83bba)]:
+  - @softistx/limix@0.9.0
+
 ## 0.2.4
 
 ### Patch Changes
