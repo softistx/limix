@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	anonymous,
+	forgeTerm,
 	policyOf,
 	recordingChecker,
 	user,
@@ -317,20 +318,11 @@ describe('a term with a constant object id', () => {
 				},
 			},
 		});
-		const route = base.restRoutesByMethod.get('GET')?.[0];
-		if (!route) throw new Error('expected a route');
-		const forge = (term: object) =>
-			({
-				...base,
-				restRoutesByMethod: new Map([
-					['GET', [{ ...route, rule: { relations: [{ require: [[term]] }] } }]],
-				]),
-			}) as never;
 		const { checker, calls } = recordingChecker();
 		const notes: (string | undefined)[] = [];
 		for (const extra of [{ const: '' }, { const: 'main', from: 'param.id' }]) {
 			const result = await explain(
-				forge({ relation: 'edit', type: 'platform', ...extra }),
+				forgeTerm(base, { relation: 'edit', type: 'platform', ...extra }),
 				{ method: 'GET', path: '/p', claims: user(), relations: checker },
 			);
 			notes.push(

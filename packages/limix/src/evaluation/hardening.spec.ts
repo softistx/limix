@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	anonymous,
+	forgeTerm,
 	policyOf,
 	recordingChecker,
 	user,
@@ -336,17 +337,6 @@ describe('a hand-built term with a malformed constant', () => {
 		rest: { '/a/:id': { GET: { relations } } },
 		graphql: { Query: { a: { relations } } },
 	});
-	const forge = (term: object) => {
-		const route = compiled.restRoutesByMethod.get('GET')?.[0];
-		const entry = compiled.graphql?.['Query']?.['a'];
-		if (!route || !entry) throw new Error('expected a route and an entry');
-		const rule = { relations: [{ require: [[term]] }] };
-		return {
-			...compiled,
-			restRoutesByMethod: new Map([['GET', [{ ...route, rule }]]]),
-			graphql: { Query: { a: { ...entry, rule } } },
-		} as never;
-	};
 
 	const terms: object[] = [
 		...['', '  ', 1, null, ['main']].map((value) => ({ const: value })),
@@ -355,7 +345,11 @@ describe('a hand-built term with a malformed constant', () => {
 	];
 	for (const extra of terms) {
 		it(`sends no query and refuses for ${JSON.stringify(extra)}, never falling back to the request`, async () => {
-			const forged = forge({ relation: 'view', type: 'doc', ...extra });
+			const forged = forgeTerm(compiled, {
+				relation: 'view',
+				type: 'doc',
+				...extra,
+			});
 			const { checker, calls } = recordingChecker();
 			const rest = await evaluateRest(forged, {
 				method: 'GET',

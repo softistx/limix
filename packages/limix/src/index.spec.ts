@@ -5,6 +5,7 @@ import pkg from '../package.json';
 import * as api from './index';
 import {
 	type Claims,
+	type ClaimsInput,
 	type CompiledGraphqlEntry,
 	type CompiledPolicy,
 	type CompiledRestRoute,
@@ -77,6 +78,7 @@ test('the public surface', () => {
 // A removed or renamed type fails `bun check`, which also covers the specs.
 export type _Types = [
 	Claims,
+	ClaimsInput,
 	CompileOptions,
 	CompiledGraphqlEntry,
 	CompiledPolicy,
