@@ -172,9 +172,9 @@ A refused field throws a `GraphQLError` whose message is the refusal's code.
 
 | Extension | When | Value |
 | --- | --- | --- |
-| `code` | always | `auth.errors.unauthenticated` (401), `auth.errors.forbidden` (403), `auth.errors.not-found` (404), a rule's own `auth.errors.*` code, or `limix.errors.unavailable` (503) |
+| `code` | always | `auth.errors.unauthenticated` (401), `auth.errors.forbidden` (403), `auth.errors.not-found` (404), a rule's own `auth.errors.*` code (a relation rung's, or a `when` condition's registered `code`), or `limix.errors.unavailable` (503) |
 | `status` | always | The refusal's HTTP status |
-| `params` | when there are some | For instance `{ reason: 'no-policy' }` on a 503 |
+| `params` | when there are some | For instance `{ reason: 'no-policy' }` on a 503, or `{ condition: 'emailProved' }` on a 403 from a failing `when` condition (the name reaches the client) |
 | `http` | only for a refused top-level field of the operation | `{ status }`, and `headers: { 'retry-after': '5' }` on a 503. graxia answers that HTTP status |
 
 A refusal on a nested field carries no `http`: the response stays a `200` with
@@ -199,6 +199,18 @@ import type { MapRefusal } from '@softistx/limix-graxia'
 const hide: MapRefusal = (refusal) =>
   refusal.code === 'auth.errors.forbidden'
     ? { code: 'auth.errors.not-found', status: 404, message: 'Not found' }
+    : undefined
+```
+
+`mapRefusal` sees the same `params`, so it can word a refusal by the condition
+that caused it:
+
+```ts
+import type { MapRefusal } from '@softistx/limix-graxia'
+
+const byCondition: MapRefusal = (refusal) =>
+  refusal.params['condition'] === 'emailProved'
+    ? { message: 'Verify your email first' }
     : undefined
 ```
 

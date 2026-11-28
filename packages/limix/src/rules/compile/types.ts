@@ -17,6 +17,22 @@ export type Condition = (
 	context: ConditionContext,
 ) => boolean | Promise<boolean>;
 
+/**
+ * What `compilePolicy({ conditions })` takes per name: a predicate, or
+ * `{ check, code }` to give a refusal by that condition a code of its own
+ * (under `auth.errors.` for an alxia host to read it).
+ */
+export type ConditionEntry =
+	| Condition
+	| { readonly check: Condition; readonly code?: string };
+
+/** A registered condition once compiled: what a `when` name resolves to. Integration-only. */
+export interface CompiledCondition {
+	readonly name: string;
+	readonly check: Condition;
+	readonly code?: string;
+}
+
 /** `T` with every property and list readonly, however deep. Types only. */
 type DeepReadonly<T> = T extends (infer U)[]
 	? readonly DeepReadonly<U>[]
@@ -34,7 +50,7 @@ export interface CompiledRestRoute {
 	readonly matcher: RouteMatcher;
 	readonly rule: DeepReadonly<RestRule>;
 	/** The conditions named by `when`, resolved, in order. */
-	readonly conditions: readonly Condition[];
+	readonly conditions: readonly CompiledCondition[];
 	/** True when a relation term reads `json.<path>`, so the body must be buffered. */
 	readonly readsBody: boolean;
 }
@@ -45,7 +61,7 @@ export interface CompiledGraphqlEntry {
 	/** True for a `Type.*` rule: it stands for every field of the type with no rule of its own. */
 	readonly wildcard: boolean;
 	readonly rule: DeepReadonly<GraphqlRule>;
-	readonly conditions: readonly Condition[];
+	readonly conditions: readonly CompiledCondition[];
 }
 
 /**

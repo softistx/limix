@@ -1,5 +1,5 @@
 import { calculateJwkThumbprint, createLocalJWKSet } from 'jose';
-import type { Condition } from '../rules';
+import type { ConditionEntry } from '../rules';
 import { messageOf, within } from './deadline';
 import { RemotePolicyError } from './errors';
 import type { PolicyStore, RemotePolicyLogger, StoredPolicy } from './types';
@@ -7,7 +7,7 @@ import { type Verified, verifyPolicyToken } from './verify';
 
 export interface LoadOptions {
 	typ: string;
-	conditions?: Readonly<Record<string, Condition>>;
+	conditions?: Readonly<Record<string, ConditionEntry>>;
 	audience: string;
 	issuer?: string;
 	trustedKeys?: string[];

@@ -1,5 +1,5 @@
 import {
-	type Condition,
+	type ConditionEntry,
 	compilePolicy,
 	definePolicy,
 	type TypedRulesInput,
@@ -12,7 +12,7 @@ type Document = TypedRulesInput;
 /** Compiles a document with the conditions a spec registers. */
 export function policyOf(
 	document: Omit<Document, 'limix'>,
-	conditions: Record<string, Condition> = {},
+	conditions: Record<string, ConditionEntry> = {},
 ) {
 	return compilePolicy(definePolicy({ limix: 1, ...document }), {
 		conditions,

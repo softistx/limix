@@ -263,6 +263,17 @@ describe('signRules', () => {
 			}
 		});
 
+		it('does not take a null entry of a map as a name', async () => {
+			const rules = {
+				...RULES,
+				rest: { '/a': { GET: { authenticated: true, when: ['x'] } } },
+			};
+			const error = await refused(rules, {
+				conditions: { x: null } as never,
+			});
+			expect(error).toBeInstanceOf(RulesError);
+		});
+
 		it('gives the same result for the array and the map form', async () => {
 			const rules = {
 				...RULES,

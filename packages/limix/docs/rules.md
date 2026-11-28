@@ -476,6 +476,37 @@ A condition receives `{ claims, request, args, source, info }` (REST fills
 `request` and `info`; GraphQL fills `args`, `source` and `info`) and returns a boolean or a promise of one.
 A name that is not registered throws at `compilePolicy`.
 
+A registration is a function, or `{ check, code }` to give the refusal of that
+condition a code of its own. The code is declared once, beside the predicate it
+names, and the rules format stays as it is:
+
+```ts
+const policy = compilePolicy(rules, {
+  conditions: {
+    emailProved: {
+      check: ({ claims }) => claims['emailVerified'] === true,
+      code: 'auth.errors.email-unverified',
+    },
+    workingHours: ({ claims }) => claims['shift'] === 'day', // still a bare function
+  },
+})
+```
+
+A failing condition answers 403 with its `code`, or `auth.errors.forbidden` when
+it has none, and `params: { condition: '<name>' }` either way, so a host can word
+the refusal by condition. The code never changes the decision or the status. A
+condition that throws, or answers anything but `true`, denies with the same code.
+An entry that is neither a function nor `{ check: function, code?: non-empty
+string }` throws a `RulesError` at `compilePolicy` (path `conditions.<name>`). A
+host that reads refusals by `auth.errors.` (an alxia host) keeps the code under
+that prefix; `@softistx/limix-alxia` refuses a static policy whose condition
+code is outside it. `explain` shows the code on the failing term.
+
+Put a check in a condition when it reads only the caller's claims and the
+request (a verified email, a shift, a plan). A check on data the resolver itself
+loads (the record being changed) belongs in the application's own guard, after
+the policy has let the caller reach it.
+
 ### `authenticated` and `public`
 
 `authenticated: true` says the rule needs a signed-in caller and nothing more.

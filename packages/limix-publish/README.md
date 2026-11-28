@@ -24,7 +24,7 @@ uses no `node:` or Bun API, so it runs in a browser or an edge worker; the
 
 | Export | What it is |
 | --- | --- |
-| `signRules(rules, options)` | Validates the rules as a reader will, signs them as the compact JWS `remotePolicy` pulls. Options: `key`, `alg`, `kid`, `audience`, `ver`, and optionally `issuer`, `expiresIn` (seconds, default `86400`), `typ`, `conditions` (names or a predicate map), `now` |
+| `signRules(rules, options)` | Validates the rules as a reader will, signs them as the compact JWS `remotePolicy` pulls. Options: `key`, `alg`, `kid`, `audience`, `ver`, and optionally `issuer`, `expiresIn` (seconds, default `86400`), `typ`, `conditions` (names, or a map of `ConditionEntry`: a function or `{ check, code? }`), `now` |
 | `jwksOf(keys)` | The public key set of one or more keys; only the public members are kept |
 | `rulesEndpoint({ token, authorize? })` | A fetch-style `(Request) => Promise<Response>` serving the token with an ETag and 304 |
 | `jwksEndpoint(jwks, { maxAge? })` | A fetch-style handler serving the key set |

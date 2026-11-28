@@ -2,7 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { alxia } from '@softistx/alxia';
 import { compilePolicy, definePolicy } from '@softistx/limix';
 import { ok, policy, routesOn, withRelations } from './app.fixtures';
-import { checkRoutes, policyProblems, rungCodeProblems } from './setup-check';
+import { limixGuard } from './guard';
+import {
+	checkRoutes,
+	policyProblems,
+	refusalCodeIssues,
+	refusalCodeProblems,
+} from './setup-check';
 
 const rest = (
 	rules: Record<string, Record<string, object>>,
@@ -98,12 +104,58 @@ describe('policyProblems', () => {
 				},
 			}),
 		);
-		const problems = rungCodeProblems(bad);
+		const problems = refusalCodeProblems(bad);
 		expect(problems).toHaveLength(2);
 		expect(problems[0]).toContain('GET /notes/:id');
 		expect(problems[1]).toContain('Query.note');
-		expect(rungCodeProblems(withRelations)).toEqual([]);
-		expect(rungCodeProblems(policy)).toEqual([]);
+		expect(refusalCodeProblems(withRelations)).toEqual([]);
+		expect(refusalCodeProblems(policy)).toEqual([]);
+	});
+});
+
+describe('refusal codes of conditions', () => {
+	const gated = (code: string | undefined) =>
+		compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				rest: { '/a': { GET: { when: ['gate'] } } },
+				graphql: { Query: { a: { when: ['gate'] } } },
+			}),
+			{
+				conditions: {
+					gate: code === undefined ? () => true : { check: () => true, code },
+				},
+			},
+		);
+
+	test('a condition code outside auth.errors. is a condition-code issue, REST and GraphQL', () => {
+		const issues = refusalCodeIssues(gated('app.x'));
+		expect(issues.map((i) => [i.kind, i.path])).toEqual([
+			['condition-code', 'GET /a'],
+			['condition-code', 'Query.a'],
+		]);
+		expect(issues[0]?.fix).toBe(
+			'give the condition a code under `auth.errors.`, or none',
+		);
+		expect(checkRoutes(gated('app.x'), alxia().get('/a', ok))).toHaveLength(2);
+	});
+
+	test('a code under auth.errors., or none, is fine', () => {
+		expect(refusalCodeIssues(gated('auth.errors.email-unverified'))).toEqual(
+			[],
+		);
+		expect(refusalCodeIssues(gated(undefined))).toEqual([]);
+	});
+
+	test('limixGuard() throws on a static policy with a bad condition code', () => {
+		expect(() =>
+			limixGuard({
+				policy: gated('app.x'),
+				claims: () => ({ authenticated: true }),
+				app: alxia(),
+			}),
+		).toThrow(/condition "gate"'s code "app\.x" is outside `auth\.errors\.`/);
 	});
 });
 
@@ -156,6 +208,6 @@ describe('policyProblems with a rule for any method', () => {
 
 	test('a rung code outside auth.errors. is named with the label of a wildcard rule', () => {
 		const rules = rest({ '/files/:id': { '*': rung('nope') } });
-		expect(rungCodeProblems(rules)[0]).toStartWith('* /files/:id:');
+		expect(refusalCodeProblems(rules)[0]).toStartWith('* /files/:id:');
 	});
 });

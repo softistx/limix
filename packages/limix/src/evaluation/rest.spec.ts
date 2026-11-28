@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import type { ConditionEntry } from '../rules';
 import {
 	anonymous,
 	countingClaims,
@@ -181,6 +182,99 @@ describe('when', () => {
 			claims: user(),
 		});
 		expect(refusalOf(decision).code).toBe('auth.errors.forbidden');
+	});
+});
+
+describe('when: a refusal code per condition', () => {
+	const get = (conditions: Record<string, ConditionEntry>) =>
+		evaluateRest(
+			policyOf(
+				{
+					global: { unmatched: 'deny' },
+					rest: { '/a': { GET: { when: ['gate'] } } },
+				},
+				conditions,
+			),
+			{ method: 'GET', path: '/a', claims: user() },
+		);
+
+	it('answers 403 with the condition code and its name in params', async () => {
+		const refusal = refusalOf(
+			await get({
+				gate: { check: () => false, code: 'auth.errors.email-unverified' },
+			}),
+		);
+		expect(refusal.status).toBe(403);
+		expect(refusal.code).toBe('auth.errors.email-unverified');
+		expect(refusal.params).toEqual({ condition: 'gate' });
+	});
+
+	it('answers auth.errors.forbidden with the name for an uncoded condition', async () => {
+		for (const gate of [() => false, { check: () => false }]) {
+			const refusal = refusalOf(await get({ gate }));
+			expect(refusal.status).toBe(403);
+			expect(refusal.code).toBe('auth.errors.forbidden');
+			expect(refusal.params).toEqual({ condition: 'gate' });
+		}
+	});
+
+	it('gives a throwing coded condition its code, still 403', async () => {
+		const refusal = refusalOf(
+			await get({
+				gate: {
+					check: () => {
+						throw new Error('boom');
+					},
+					code: 'auth.errors.email-unverified',
+				},
+			}),
+		);
+		expect(refusal.status).toBe(403);
+		expect(refusal.code).toBe('auth.errors.email-unverified');
+	});
+
+	it('still refuses a check that answers something but true', async () => {
+		const refusal = refusalOf(
+			await get({
+				gate: { check: (() => 'yes') as never, code: 'auth.errors.x' },
+			}),
+		);
+		expect(refusal.status).toBe(403);
+		expect(refusal.code).toBe('auth.errors.x');
+	});
+
+	it('allows when a coded condition passes: a code never changes the decision', async () => {
+		expect(
+			(await get({ gate: { check: () => true, code: 'auth.errors.x' } })).allow,
+		).toBe(true);
+		expect((await get({ gate: { check: async () => true } })).allow).toBe(true);
+	});
+
+	it('denies, never allows, when a hand-built entry has no function to call', async () => {
+		const policy = policyOf(
+			{
+				global: { unmatched: 'deny' },
+				rest: { '/a': { GET: { when: ['gate'] } } },
+			},
+			{ gate: () => true },
+		);
+		const route = policy.restRoutes[0];
+		if (!route) throw new Error('no route');
+		const forged = {
+			...policy,
+			restRoutesByMethod: new Map([
+				[
+					'GET',
+					[{ ...route, conditions: [{ name: 'gate', check: 1 as never }] }],
+				],
+			]),
+		};
+		const decision = await evaluateRest(forged, {
+			method: 'GET',
+			path: '/a',
+			claims: user(),
+		});
+		expect(decision.allow).toBe(false);
 	});
 });
 

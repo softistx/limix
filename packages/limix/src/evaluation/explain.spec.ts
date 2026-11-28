@@ -102,6 +102,40 @@ describe('explain', () => {
 		expect(result.steps.at(-1)?.terms?.[0]?.note).toBe('threw: nope');
 	});
 
+	it('shows the code of a failing coded condition on its term', async () => {
+		const gated = policyOf(
+			{
+				global: { unmatched: 'deny' },
+				rest: { '/a': { GET: { when: ['gate', 'plain'] } } },
+			},
+			{
+				gate: { check: () => false, code: 'auth.errors.email-unverified' },
+				plain: () => true,
+			},
+		);
+		const result = await explain(gated, {
+			method: 'GET',
+			path: '/a',
+			claims: user(),
+		});
+		expect(result.steps.at(-1)?.terms?.[0]).toMatchObject({
+			label: 'gate',
+			passed: false,
+			code: 'auth.errors.email-unverified',
+		});
+		const open = await explain(
+			policyOf(
+				{
+					global: { unmatched: 'deny' },
+					rest: { '/a': { GET: { when: ['plain'] } } },
+				},
+				{ plain: () => true },
+			),
+			{ method: 'GET', path: '/a', claims: user() },
+		);
+		expect(open.steps.at(-1)?.terms?.[0]).not.toHaveProperty('code');
+	});
+
 	it('explains an unmatched request and a field', async () => {
 		const unmatched = await explain(policy, {
 			method: 'GET',

@@ -15,7 +15,7 @@ import {
 import { registerEndpoints } from '../endpoints';
 import { checkOptions, type LimixAlxiaOptions } from '../options';
 import { outageOf } from '../outage';
-import { rungCodeProblems } from '../setup-check';
+import { refusalCodeProblems } from '../setup-check';
 
 /** graphql()'s own bound on `plugins`: a plugin of any context. */
 // biome-ignore lint/suspicious/noExplicitAny: the bound graphql() declares, which a narrower one would refuse plugins of
@@ -98,7 +98,7 @@ export function limixGraphql<
 	const { limix, mapRefusal: _, nonNull: __, ...rest } = options;
 	checkOptions('limixGraphql()', limix);
 	if (!isPolicySource(limix.policy)) {
-		const problems = rungCodeProblems(limix.policy);
+		const problems = refusalCodeProblems(limix.policy);
 		if (problems.length > 0) {
 			throw new TypeError(
 				`limixGraphql(): the policy does not fit:\n- ${problems.join('\n- ')}`,

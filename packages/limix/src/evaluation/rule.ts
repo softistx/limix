@@ -1,8 +1,16 @@
-import type { Condition } from '../rules';
+import type { CompiledCondition } from '../rules/compile/types';
 import type { Claims } from './claims';
 import { whenStep } from './conditions';
 import { dnfStep, floorStep, holdsPermission, holdsRole } from './permit';
-import { ALLOW, type Decision, forbidden, unauthenticated } from './refusal';
+import {
+	ALLOW,
+	CODE_FORBIDDEN,
+	type Decision,
+	forbidden,
+	LimixRefusal,
+	refuse,
+	unauthenticated,
+} from './refusal';
 import { type RuleEnv, type Rung, runRungs } from './rungs';
 import type { Step } from './steps';
 
@@ -23,7 +31,7 @@ interface RuleTerms {
  */
 export async function applyRule(
 	rule: RuleTerms,
-	conditions: readonly Condition[],
+	conditions: readonly CompiledCondition[],
 	read: () => Promise<Claims>,
 	envOf: (claims: Claims) => RuleEnv,
 	steps: Step[],
@@ -64,9 +72,15 @@ export async function applyRule(
 		if (!step.passed) return forbidden();
 	}
 	if (rule.when?.length) {
-		const step = await whenStep(rule.when, conditions, env.context);
+		const { step, failed } = await whenStep(rule.when, conditions, env.context);
 		steps.push(step);
-		if (!step.passed) return forbidden();
+		if (failed) {
+			return refuse(
+				new LimixRefusal(failed.code ?? CODE_FORBIDDEN, 403, {
+					condition: failed.name,
+				}),
+			);
+		}
 	}
 	if (rule.relations?.length) return runRungs(rule.relations, env, steps);
 	return ALLOW;

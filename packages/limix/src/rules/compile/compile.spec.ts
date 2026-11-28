@@ -25,7 +25,9 @@ describe('compilePolicy', () => {
 		expect(put?.matcher('/api/documents/42')).toMatchObject({
 			params: { id: '42' },
 		});
-		expect(put?.conditions).toEqual([workingHours]);
+		expect(put?.conditions).toEqual([
+			{ name: 'workingHours', check: workingHours },
+		]);
 		expect(put?.readsBody).toBe(false);
 	});
 
@@ -87,6 +89,101 @@ describe('compilePolicy', () => {
 				message: 'unknown condition `gone`: registered known',
 			},
 		]);
+	});
+
+	describe('condition registrations', () => {
+		const rules = definePolicy({
+			limix: 1,
+			global: { unmatched: 'deny' },
+			rest: { '/a': { GET: { when: ['gate'] } } },
+			graphql: { Query: { a: { when: ['gate'] } } },
+		});
+		const compileWith = (gate: unknown) =>
+			compilePolicy(rules, { conditions: { gate } as never });
+		const issuesOf = (gate: unknown) => {
+			try {
+				compileWith(gate);
+			} catch (error) {
+				if (error instanceof RulesError) return error.issues;
+				throw error;
+			}
+			return [];
+		};
+
+		it('accepts a bare function, { check } and { check, code }', async () => {
+			const check = () => true;
+			const shape = (policy: ReturnType<typeof compileWith>) =>
+				policy.restRoutes[0]?.conditions.map(({ name, code }) => ({
+					name,
+					code,
+				}));
+			expect(shape(compileWith(check))).toEqual([
+				{ name: 'gate', code: undefined },
+			]);
+			expect(shape(compileWith({ check }))).toEqual([
+				{ name: 'gate', code: undefined },
+			]);
+			const coded = compileWith({ check, code: 'auth.errors.x' });
+			expect(shape(coded)).toEqual([{ name: 'gate', code: 'auth.errors.x' }]);
+			expect(coded.graphql?.['Query']?.['a']?.conditions[0]?.code).toBe(
+				'auth.errors.x',
+			);
+			expect(
+				await coded.restRoutes[0]?.conditions[0]?.check({ claims: {} }),
+			).toBe(true);
+		});
+
+		it('refuses an entry that is no function nor { check, code? }, once, naming the field', () => {
+			const check = () => true;
+			const shape = 'a condition is a function or { check, code? }';
+			const cases: [unknown, string][] = [
+				[{ code: 'x' }, `${shape}: \`check\` must be a function`],
+				[{ check: 1 }, `${shape}: \`check\` must be a function`],
+				[{ check, code: '' }, `${shape}: \`code\` must be a non-empty string`],
+				[{ check, code: 3 }, `${shape}: \`code\` must be a non-empty string`],
+				['nope', shape],
+				[null, shape],
+				[{}, `${shape}: \`check\` must be a function`],
+			];
+			for (const [bad, message] of cases) {
+				expect(issuesOf(bad)).toEqual([{ path: 'conditions.gate', message }]);
+			}
+		});
+
+		it('checks an entry no rule names too', () => {
+			const unused = definePolicy({ limix: 1, global: { unmatched: 'deny' } });
+			expect(() =>
+				compilePolicy(unused, { conditions: { idle: { check: 1 } as never } }),
+			).toThrow(/conditions\.idle/);
+		});
+
+		it('calls a method check on its entry, so `this` works', async () => {
+			class Gate {
+				readonly code = 'auth.errors.x';
+				open = true;
+				check() {
+					return this.open;
+				}
+			}
+			const policy = compileWith(new Gate());
+			const condition = policy.restRoutes[0]?.conditions[0];
+			expect(await condition?.check({ claims: {} })).toBe(true);
+			expect(condition?.code).toBe('auth.errors.x');
+		});
+
+		it('reads a getter once: it cannot pass validation then answer another code', () => {
+			let reads = 0;
+			const entry = {
+				check: () => true,
+				get code() {
+					reads++;
+					return reads === 1 ? 'auth.errors.ok' : (7 as never);
+				},
+			};
+			const policy = compileWith(entry);
+			expect(policy.restRoutes[0]?.conditions[0]?.code).toBe('auth.errors.ok');
+			expect(reads).toBe(1);
+		});
 	});
 
 	it('does not take Object.prototype members for conditions', () => {

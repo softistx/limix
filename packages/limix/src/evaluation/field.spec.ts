@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import type { ConditionEntry } from '../rules';
 import {
 	anonymous,
 	countingClaims,
@@ -256,5 +257,67 @@ describe('claims as a function', () => {
 		});
 		expect(decision.allow).toBe(true);
 		expect(probe.reads).toBe(0);
+	});
+});
+
+describe('when: a refusal code per condition', () => {
+	const ask = async (gate: ConditionEntry) => {
+		const gated = policyOf(
+			{
+				global: { unmatched: 'deny' },
+				graphql: { Query: { a: { when: ['gate'] } } },
+			},
+			{ gate },
+		);
+		return evaluateField(gated, {
+			type: 'Query',
+			field: 'a',
+			claims: user(),
+		});
+	};
+	const refusalOf = (decision: Decision) => {
+		if (decision.allow) throw new Error('expected a refusal');
+		return decision.refusal;
+	};
+
+	it('answers 403 with the condition code and its name in params', async () => {
+		const refusal = refusalOf(
+			await ask({ check: () => false, code: 'auth.errors.email-unverified' }),
+		);
+		expect(refusal.status).toBe(403);
+		expect(refusal.code).toBe('auth.errors.email-unverified');
+		expect(refusal.params).toEqual({ condition: 'gate' });
+	});
+
+	it('answers auth.errors.forbidden with the name for an uncoded condition', async () => {
+		for (const gate of [() => false, { check: () => false }]) {
+			const refusal = refusalOf(await ask(gate));
+			expect(refusal.status).toBe(403);
+			expect(refusal.code).toBe('auth.errors.forbidden');
+			expect(refusal.params).toEqual({ condition: 'gate' });
+		}
+	});
+
+	it('gives a throwing coded condition its code, and refuses a non-true answer', async () => {
+		const thrown = refusalOf(
+			await ask({
+				check: () => {
+					throw new Error('boom');
+				},
+				code: 'auth.errors.x',
+			}),
+		);
+		expect(thrown.code).toBe('auth.errors.x');
+		expect(thrown.status).toBe(403);
+		const yes = refusalOf(
+			await ask({ check: (() => 'yes') as never, code: 'auth.errors.x' }),
+		);
+		expect(yes.status).toBe(403);
+	});
+
+	it('allows when a coded condition passes', async () => {
+		expect(
+			(await ask({ check: () => true, code: 'auth.errors.x' })).allow,
+		).toBe(true);
 	});
 });

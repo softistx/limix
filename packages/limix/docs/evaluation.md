@@ -113,7 +113,7 @@ A `LimixRefusal` is a neutral object, with no HTTP framework in it:
 | `code` | `status` | When |
 | --- | --- | --- |
 | `auth.errors.unauthenticated` | 401 | The rule is not `public` and the caller is not signed in; or an unnamed route under `unmatched: deny` for an anonymous caller |
-| `auth.errors.forbidden` | 403 | `roles`, `permissions` or `when` failed; an unnamed route under `unmatched: deny` for a signed-in caller; a `FORBIDDEN` rung; a signed-in caller with no valid `subject` (`{ type, id }`, non-empty strings) on a rule with relations (`params.reason: 'no-subject'`) |
+| `auth.errors.forbidden` | 403 | `roles`, `permissions` or `when` failed (a failing `when` condition names itself in `params.condition`, and answers its own `code` instead when it registered one: see [`when`](rules.md#when)); an unnamed route under `unmatched: deny` for a signed-in caller; a `FORBIDDEN` rung; a signed-in caller with no valid `subject` (`{ type, id }`, non-empty strings) on a rule with relations (`params.reason: 'no-subject'`) |
 | `auth.errors.not-found` | 404 | A relation rung failed and answers `NOT_FOUND` (the default) |
 | `limix.errors.unavailable` | 503 | The source holds no policy, or the rule declares relations and no `RelationChecker` was given. `params.reason` is `no-policy` or `no-relation-checker` |
 
@@ -160,7 +160,8 @@ Each matched rule is checked cheapest first, and the first failure answers:
    that is not a list holds nothing), in that
    list too.
 4. **`when`** (403): every named condition must hold. A predicate that throws,
-   or answers anything but `true`, denies.
+   or answers anything but `true`, denies. The `when` step's term for a failing
+   condition carries its registered `code` (`TermStep.code`) when it has one.
 5. **`relations`** (404 or 403, as each rung says), one rung after the other.
    See [Relations](relations.md). Only this stage leaves the process, so it
    runs last.
