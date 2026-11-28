@@ -37,25 +37,6 @@ if (!decision.allow) {
 `Claims` is the caller as your integration read it from its own credential. The
 evaluators never read a header or a token.
 
-The `claims` input of `evaluateRest`, `evaluateField` and `explain` is either
-the object or a function returning it (sync or async). A function is called at
-most once per evaluation, and only when the matched rule needs the caller: it
-is not called for a rule that is `public` and nothing else, nor for an
-unmatched route or root field under `unmatched: allow`. Under `unmatched: deny`
-it is called once, to pick 401 or 403. Every other rule reads it once, however
-many rule sets a HEAD request faces. A function that resolves to anything but
-an object throws a `TypeError` (never an allow); an error it throws propagates.
-
-```ts
-await evaluateRest(policy, {
-  method: 'GET',
-  route: '/documents/:id',
-  claims: () => claimsOf(request),  // a public route never runs this
-})
-```
-
-The memo lives for one evaluation, never longer: the next call reads again.
-
 | Field | Meaning |
 | --- | --- |
 | `authenticated` | Whether the credential named a caller. Required |
@@ -66,6 +47,39 @@ The memo lives for one evaluation, never longer: the next call reads again.
 | any other key | Free; a `when` condition reads it from `claims` |
 
 An anonymous caller is `{ authenticated: false }`.
+
+The `claims` input of `evaluateRest`, `evaluateField` and `explain` is a
+`ClaimsInput`: either the `Claims` object or a function returning it (sync or
+async). A function is called at
+most once per evaluation, and only when the matched rule needs the caller: it
+is not called for a rule that is `public` and nothing else, nor for an
+unmatched route or root field under `unmatched: allow`. Under `unmatched: deny`
+it is called once, to pick 401 or 403. Every other rule reads it once, however
+many rule sets a HEAD request faces. A function that resolves to anything but
+an object throws a `TypeError` (never an allow); an error it throws propagates.
+
+```ts
+import { compilePolicy, definePolicy, evaluateRest } from '@softistx/limix'
+
+const policy = compilePolicy(definePolicy({
+  limix: 1,
+  global: { unmatched: 'deny' },
+  rest: { '/documents/:id': { GET: { authenticated: true } } },
+}))
+
+await evaluateRest(policy, {
+  method: 'GET',
+  route: '/documents/:id',
+  // read once, and not at all for a `public` rule
+  claims: async () => ({ authenticated: true, subject: { type: 'user', id: 'u1' } }),
+})
+```
+
+The memo lives for one evaluation, never longer: the next call reads again.
+
+Behaviour change: a tenant check inside `claims` no longer guards public routes,
+since `claims` does not run there; see
+[Claims and tenants](https://github.com/softistx/limix/blob/develop/packages/limix-alxia/docs/alxia.md#claims-and-tenants).
 
 `holdsPermission(claims)` returns the same permission test as a synchronous
 function, for an integration that has to answer "can this caller?" outside an

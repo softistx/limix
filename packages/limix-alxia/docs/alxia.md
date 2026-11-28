@@ -234,7 +234,23 @@ code and status. Any other error propagates to alxia's error handling.
 `claims` is read only when the matched rule needs the caller: a `public` rule
 and a route under `unmatched: allow` never run it, so a refusal it would throw
 (an unknown tenant) is not raised there either. A tenant check that must hold
-on public routes too belongs in a middleware before the guard, not in `claims`.
+on public routes too belongs in a middleware before the guard, not in `claims`:
+
+```ts
+const app = alxia().use(tenancy)
+
+// Runs for every request, public routes included, before the guard.
+app.use(defineMiddleware(async (ctx, next) => {
+  if (!knownTenant(ctx.pathParams['tenant'])) {
+    return ctx.reply(404, { code: 'tenancy.errors.unknown-tenant' })
+  }
+  return next()
+}))
+app.use(limixGuard({ policy, app, claims }))
+```
+
+The claims are now read after the request is parsed, so a 413 can come before a
+tenancy refusal.
 
 ```ts
 import { alxia, defineMiddleware } from '@softistx/alxia'
@@ -587,7 +603,7 @@ empty one. Name it when the app decorates its context:
 
 A refused top-level field answers with the HTTP status of its refusal; a refused
 nested field answers 200 with the error in `errors`. Claims are read once per
-operation. See the [limix-graxia guide](https://github.com/softistx/limix/blob/develop/packages/limix-graxia/docs/graphql.md).
+operation, and only when the matched rule needs the caller. See the [limix-graxia guide](https://github.com/softistx/limix/blob/develop/packages/limix-graxia/docs/graphql.md).
 
 The endpoint is known by its handler on the app the guard sits on: whatever
 mounts it there (`limixGraphql` on the app, on a group, or on a plugin app that

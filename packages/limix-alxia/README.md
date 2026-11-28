@@ -62,7 +62,7 @@ const app = alxia()
 app.use(limixGuard({
   policy,
   app, // the app, or group, this guard is given to
-  // Read once per request that reaches a route.
+  // Read once per request, only when the matched rule needs the caller.
   claims: (ctx: { request: Request }) => {
     const token = ctx.request.headers.get('authorization')?.replace(/^Bearer /, '')
     return token === 'admin-token'

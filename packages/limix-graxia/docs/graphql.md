@@ -70,7 +70,9 @@ A bare `LimixGraxiaOptions` means a context that reads nothing.
 
 `claims` receives the object your graxia `context` option returned. It is
 called only when the matched rule needs the caller: a `public` field never
-runs it, so a public field answers even when `claims` would throw. With the
+runs it, so a public field answers even when `claims` would throw. A tenant
+check that must hold on public fields too belongs in your graxia context
+factory or an HTTP middleware before the schema, not in `claims`. With the
 plugin, it is read once per operation and shared by every field of it: the
 plugin exposes the answer as `ctx.limix.claims()`. `relations`, when it is a
 function of the context, is called once per operation the same way.
@@ -79,8 +81,8 @@ Without the plugin (a raw graphql-js host: `guardSchema` and `execute()`),
 nothing is remembered: `guardSchema` calls `claims(ctx)` and `relations(ctx)`
 for every governed field it resolves, so a host that reuses one context object
 for several callers always sees the caller of the moment, at the price of one
-claims read per governed non-public field. Only the context the plugin made is trusted: a
-`ctx.limix` of your own is ignored.
+claims read per governed non-public field. Only the context the plugin made is
+trusted: a `ctx.limix` of your own is ignored.
 
 `claims` is typed against your host context: the plugin carries the type of
 its `ctx` parameter, so `createGraxia` refuses, at compile time, a `context`

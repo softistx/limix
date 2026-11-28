@@ -578,6 +578,23 @@ caller, or the verified claims.
 await evaluateRest(policy, { method: 'GET', route: '/things', claims: {} })
 ```
 
+## evaluateRest, evaluateField: the claims function must return a claims object
+
+`claims` was a function (a `ClaimsInput` takes one, sync or async) and it
+resolved to `null`, `undefined`, a number or anything else that is not an
+object. The evaluator throws a `TypeError` rather than guess: a caller whose
+claims did not resolve is never allowed, and never read as anonymous. The
+function runs only when the matched rule needs the caller, so the error appears
+on the first non-public route, not on a public one.
+
+```ts
+await evaluateRest(policy, {
+  method: 'GET',
+  route: '/things',
+  claims: async () => (await session(request)) ?? { authenticated: false },
+})
+```
+
 ## evaluateField: pass the `claims`
 
 The same for `evaluateField` and `explain` of a GraphQL field: `claims` is
