@@ -179,7 +179,7 @@ describe('parseRules', () => {
 				expect(issues.map((i) => [i.path, i.message])).toEqual([
 					[
 						"rest['/a'].GET.relations[0].require[0][0].const",
-						'`const` must be a non-empty string',
+						'`const` must be a non-blank string',
 					],
 				]);
 			}
@@ -210,6 +210,23 @@ describe('parseRules', () => {
 				rest: { '/a': { GET: { relations: [rung] } } },
 			}).map((issue) => issue.message),
 		).toEqual(["`message` is renamed `code`: it is the refusal's code"]);
+	});
+
+	it('a blank code on a relation rung', () => {
+		for (const code of ['', '  ']) {
+			const rung = { require: [[{ relation: 'view', type: 'doc' }]], code };
+			expect(
+				issuesOf({
+					...base,
+					rest: { '/a': { GET: { relations: [rung] } } },
+				}).map((issue) => [issue.path, issue.message]),
+			).toEqual([
+				[
+					"rest['/a'].GET.relations[0].code",
+					'`code` must be a non-blank string',
+				],
+			]);
+		}
 	});
 
 	it('names the source in the error when given', () => {

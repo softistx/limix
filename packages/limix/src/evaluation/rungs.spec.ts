@@ -339,7 +339,7 @@ describe('a term with a constant object id', () => {
 			);
 		}
 		expect(notes).toEqual([
-			'the `const` is not a non-empty string',
+			'the `const` is not a non-blank string',
 			'`const` and `from` are exclusive',
 		]);
 		expect(calls).toHaveLength(0);

@@ -94,10 +94,10 @@ at `compilePolicy`. Keep the one you mean:
 - require: [[{ relation: edit, type: document, from: param.id }]]
 ```
 
-## `const` must be a non-empty string
+## `const` must be a non-blank string
 
-A relation term's `const` is the literal object id, so it is a non-empty
-string. An empty one, a number or a list is refused at parse and at
+A relation term's `const` is the literal object id, so it is a non-blank
+string. An empty or blank one, a number or a list is refused at parse and at
 `compilePolicy`. At run time a policy built by hand with one never falls back
 to the request: the term fails and the rung denies without asking the checker.
 
@@ -539,15 +539,17 @@ that code instead of `auth.errors.forbidden`, still with status 403 and the same
 `params.condition`. A condition that throws lands here too; its message is in
 the step's `note`.
 
-## a condition is a function or { check, code? }
+## a condition is a function or `{ check, code? }`
 
 `compilePolicy` throws a `RulesError` with the path `conditions.<name>`: the
 registered entry is not a function, nor an object with a function `check` and,
-when present, a non-empty string `code`. For an object entry the message ends
+when present, a non-blank string `code`. For an object entry the message ends
 with the field at fault (`check` must be a function, or `code` must be a
-non-empty string); an entry that is not an object gets the bare message. Every
-entry is checked, including one no rule names. A method `check` is called on its
-entry, so `this` works. Fix the registration:
+non-blank string); an entry that is not an object gets the bare message. Every
+entry is checked, including one no rule names; an entry set to `undefined` is
+skipped, as if absent. A method `check` is called on its entry, so `this`
+works; a getter that throws while the entry is read is a `TypeError` naming the
+condition. Fix the registration:
 
 ```ts
 compilePolicy(rules, {

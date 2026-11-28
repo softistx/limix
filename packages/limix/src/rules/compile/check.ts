@@ -1,5 +1,10 @@
 import type { RulesIssue } from '../error';
-import { CONST_AND_FROM_HINT, CONST_EMPTY_HINT } from '../hints';
+import {
+	CODE_BLANK_HINT,
+	CONST_AND_FROM_HINT,
+	CONST_EMPTY_HINT,
+	nonBlank,
+} from '../hints';
 import { DEFAULT_FROM } from '../terms';
 import type { GraphqlRule, RelationTerm, RestRule } from '../types';
 import type { CompiledCondition, Condition, ConditionEntry } from './types';
@@ -23,14 +28,23 @@ function compileEntry(
 	if (typeof entry === 'function') {
 		return { name, check: entry as Condition };
 	}
-	const shape = 'a condition is a function or { check, code? }';
+	const shape = 'a condition is a function or `{ check, code? }`';
 	if (typeof entry !== 'object' || entry === null) return shape;
-	const { check, code } = entry as { check?: unknown; code?: unknown };
+	let check: unknown;
+	let code: unknown;
+	try {
+		({ check, code } = entry as { check?: unknown; code?: unknown });
+	} catch (error) {
+		throw new TypeError(
+			`compilePolicy(): reading the condition "${name}" threw: ${error instanceof Error ? error.message : String(error)}`,
+			{ cause: error },
+		);
+	}
 	if (typeof check !== 'function') {
 		return `${shape}: \`check\` must be a function`;
 	}
-	if (code !== undefined && (typeof code !== 'string' || code === '')) {
-		return `${shape}: \`code\` must be a non-empty string`;
+	if (code !== undefined && !nonBlank(code)) {
+		return `${shape}: ${CODE_BLANK_HINT}`;
 	}
 	const run = check as Condition;
 	return {
@@ -52,6 +66,8 @@ export function checkRegistry(
 ): Registry {
 	const compiled = new Map<string, CompiledCondition | undefined>();
 	for (const [name, entry] of Object.entries(registry)) {
+		// An entry set to `undefined` is as good as absent (an optional spread, say).
+		if (entry === undefined) continue;
 		const result = compileEntry(name, entry);
 		if (typeof result === 'string') {
 			issues.push({ path: `conditions.${name}`, message: result });
@@ -176,7 +192,7 @@ export function checkTerms(
 ): void {
 	eachTerm(rule, where, (term, path) => {
 		if (term.const === undefined) return;
-		if (typeof term.const !== 'string' || !/\S/.test(term.const)) {
+		if (!nonBlank(term.const)) {
 			issues.push({ path: `${path}.const`, message: CONST_EMPTY_HINT });
 		} else if (term.from !== undefined) {
 			issues.push({ path: `${path}.const`, message: CONST_AND_FROM_HINT });

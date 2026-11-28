@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
+	CODE_BLANK_HINT,
 	CONST_AND_FROM_HINT,
 	CONST_EMPTY_HINT,
+	NON_BLANK,
 	RELATION_RUNG_HINTS,
 	RELATION_TERM_HINTS,
 	ROLE_DOMAIN_HINT,
@@ -85,7 +87,7 @@ export function relationTermObject(
 				.meta({ examples: idExamples }),
 			const: z
 				.string()
-				.regex(/\S/, { message: CONST_EMPTY_HINT })
+				.regex(NON_BLANK, { message: CONST_EMPTY_HINT })
 				.optional()
 				.describe(
 					'A fixed object id, for a singleton object (one platform object). ' +
@@ -145,6 +147,7 @@ function relationRung(
 				),
 			code: z
 				.string()
+				.regex(NON_BLANK, { message: CODE_BLANK_HINT })
 				.optional()
 				.describe(
 					"The refusal's code, replacing the default one of the answer. " +
