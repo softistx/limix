@@ -73,6 +73,16 @@ guardSchema(schema, { policy, claims, relations: janusRelations({ access }) })
 guardSchema(schema, { policy, claims, nonNull: 'allow' })
 ```
 
+### `<guardSchema() | limixGraxia()>: `statusExtension` is a boolean`
+
+**When:** `statusExtension` holds anything but `true` or `false`.
+**Why:** the option only says whether a refusal carries `extensions.status`.
+**Fix:**
+
+```ts
+guardSchema(schema, { policy, claims, statusExtension: false })
+```
+
 ### `guardSchema(): this schema is already guarded`
 
 **When:** passing the result of `guardSchema` to `guardSchema` again.

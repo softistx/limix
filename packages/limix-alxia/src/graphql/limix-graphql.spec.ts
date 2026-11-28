@@ -67,6 +67,27 @@ describe('limixGraphql', () => {
 		]);
 	});
 
+	test('statusExtension: false drops extensions.status, keeps the HTTP status, and never reaches graphql()', async () => {
+		const { app } = graphqlApp({}, { statusExtension: false });
+		const anon = await query(app, '{ me }');
+		expect(anon.status).toBe(401);
+		const error = (await anon.json()).errors[0];
+		expect(error.extensions).toEqual({
+			code: 'auth.errors.unauthenticated',
+		});
+		expect((await query(app, '{ secret }', 'reader')).status).toBe(403);
+		const nested = await (await query(app, '{ note { id body } }')).json();
+		expect(nested.errors[0].extensions).toEqual({
+			code: 'auth.errors.unauthenticated',
+		});
+	});
+
+	test('statusExtension is left to its default: the status stays', async () => {
+		const { app } = graphqlApp();
+		const error = (await (await query(app, '{ me }')).json()).errors[0];
+		expect(error.extensions.status).toBe(401);
+	});
+
 	test('a nested refusal keeps the partial data at 200', async () => {
 		const { app } = graphqlApp();
 		const res = await query(app, '{ note { id body } }');

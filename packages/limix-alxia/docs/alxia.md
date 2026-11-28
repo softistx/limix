@@ -696,6 +696,7 @@ not a REST rule for `POST /graphql`. `limixGraphql` takes everything
 | `limix` | `LimixAlxiaOptions` | required | The guard's options object, the same one |
 | `mapRefusal` | limix-graxia's `MapRefusal<ServerContext<Ctx>>`, `(refusal, at, ctx) => RefusalAnswer \| undefined` | none | Rewords a refused field's GraphQL error; `at` is the field, `ctx` the context of the refusal's own operation. Three arguments, unlike the guard's REST `mapRefusal` `(refusal, ctx)`, which is not used here |
 | `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | A named field that is non-null would turn a refusal into a null parent; `'refuse'` rejects it at setup |
+| `statusExtension` | `boolean` | `true` | `false` leaves `extensions.status` off a refused field's error (`code`, `params` and a top-level field's HTTP status stay): `limixGraphql(app, { schema, limix, statusExtension: false })` |
 
 The extras are exported as `LimixGraphqlExtras<Ctx extends object = Empty>` from
 `@softistx/limix-alxia/graphql`; `limixGraphql`'s own options type (the extras

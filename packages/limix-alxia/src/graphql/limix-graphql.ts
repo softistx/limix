@@ -36,6 +36,8 @@ export interface LimixGraphqlExtras<Ctx extends object = Empty> {
 	mapRefusal?: MapRefusal<ServerContext<Ctx>>;
 	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it. */
 	nonNull?: 'refuse' | 'allow';
+	/** `false` leaves `extensions.status` off every refused field's error (limix-graxia's `statusExtension`); `code`, `params` and a top-level field's `http.status` stay, so the HTTP status is unchanged. Default `true`. */
+	statusExtension?: boolean;
 }
 
 type LimixGraphqlOptions<
@@ -59,6 +61,7 @@ function graxiaOptions<Ctx extends object>({
 	limix,
 	mapRefusal,
 	nonNull,
+	statusExtension,
 }: LimixGraphqlExtras<Ctx>): LimixGraxiaOptions<ServerContext<Ctx>> {
 	return {
 		policy: outageOf(limix).watch(limix.policy),
@@ -69,6 +72,7 @@ function graxiaOptions<Ctx extends object>({
 		onUnavailable: () => outageOf(limix).graphql(),
 		...(mapRefusal === undefined ? {} : { mapRefusal }),
 		...(nonNull === undefined ? {} : { nonNull }),
+		...(statusExtension === undefined ? {} : { statusExtension }),
 	};
 }
 
@@ -95,7 +99,13 @@ export function limixGraphql<
 			SchemaCtx
 		>,
 ): Alxia<Ctx, Prefix> {
-	const { limix, mapRefusal: _, nonNull: __, ...rest } = options;
+	const {
+		limix,
+		mapRefusal: _,
+		nonNull: __,
+		statusExtension: ___,
+		...rest
+	} = options;
 	checkOptions('limixGraphql()', limix);
 	if (!isPolicySource(limix.policy)) {
 		const problems = refusalCodeProblems(limix.policy);

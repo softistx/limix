@@ -87,6 +87,7 @@ async function enforce(
 	if (isLimixRefusal(policy))
 		throw refusalError<object>(policy, {
 			mapRefusal: options.mapRefusal,
+			statusExtension: options.statusExtension,
 			at,
 			topLevel: top,
 			ctx,
@@ -104,6 +105,7 @@ async function enforce(
 	if (!decision.allow)
 		throw refusalError<object>(decision.refusal, {
 			mapRefusal: options.mapRefusal,
+			statusExtension: options.statusExtension,
 			at,
 			topLevel: top,
 			ctx,

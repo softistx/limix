@@ -22,6 +22,7 @@ function converted(
 	error: unknown,
 	mapRefusal: MapRefusal<never> | undefined,
 	ctx: unknown,
+	statusExtension: boolean | undefined,
 ): unknown {
 	if (!(error instanceof GraphQLError) || made.has(error)) return error;
 	const refusal = error.originalError;
@@ -33,6 +34,7 @@ function converted(
 		mapRefusal,
 		at: { type: '', field: fieldOf(error), root: top },
 		topLevel: top,
+		statusExtension,
 		ctx,
 	} as RefusalErrorOptions<object>);
 	const out = new GraphQLError(fresh.message, {
@@ -60,16 +62,19 @@ export function remapPayload<T>(
 	value: T,
 	mapRefusal?: MapRefusal<never>,
 	ctx?: unknown,
+	statusExtension?: boolean,
 ): T {
 	if (typeof value !== 'object' || value === null) return value;
 	if (Symbol.asyncIterator in value) return value;
 	const record = value as Record<string, unknown>;
 	const out: Record<string, unknown> = {};
-	const errors = each(record['errors'], (e) => converted(e, mapRefusal, ctx));
+	const errors = each(record['errors'], (e) =>
+		converted(e, mapRefusal, ctx, statusExtension),
+	);
 	if (errors !== record['errors']) out['errors'] = errors;
 	for (const key of ['incremental', 'completed']) {
 		const entries = each(record[key], (entry) =>
-			remapPayload(entry, mapRefusal, ctx),
+			remapPayload(entry, mapRefusal, ctx, statusExtension),
 		);
 		if (entries !== record[key]) out[key] = entries;
 	}

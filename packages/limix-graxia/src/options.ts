@@ -47,6 +47,8 @@ export interface LimixGraxiaOptions<Ctx extends object = Empty> {
 	mapRefusal?: MapRefusal<Ctx>;
 	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it at `guardSchema`; a `public` rule is exempt, it never refuses. */
 	nonNull?: 'refuse' | 'allow';
+	/** `false` leaves `extensions.status` off every refusal (`code`, `params` and a top-level field's `http.status` stay, so the HTTP status is unchanged); default `true`. */
+	statusExtension?: boolean;
 	/** Called once each time a policy source stops holding a policy. */
 	onUnavailable?: () => void;
 }
@@ -87,5 +89,9 @@ export function checkOptions(
 	const { nonNull } = options;
 	if (nonNull !== undefined && nonNull !== 'refuse' && nonNull !== 'allow') {
 		throw new TypeError(`${caller}: \`nonNull\` is 'refuse' or 'allow'`);
+	}
+	const { statusExtension } = options;
+	if (statusExtension !== undefined && typeof statusExtension !== 'boolean') {
+		throw new TypeError(`${caller}: \`statusExtension\` is a boolean`);
 	}
 }
