@@ -186,6 +186,92 @@ describe('coverage and evaluateRest agree on overlapping patterns', () => {
 	});
 });
 
+describe('coverage: an open operation an earlier broader rule takes', () => {
+	const probe = (spelling: string, earlier = '/:x/*') => {
+		const policy = denied({
+			[earlier]: { GET: { public: true } },
+			[spelling]: { GET: { roles: [['admin']] } },
+		});
+		return { policy, report: coverage(policy, [rest('GET', spelling)]) };
+	};
+
+	it('reports the earlier rule for a shape hit, as a request meets it', async () => {
+		const { policy, report } = probe('/files/*');
+		const entry = report.operations[0];
+		expect(entry).toMatchObject({ status: 'public', match: 'pattern' });
+		expect(report.stale.map((rule) => rule.label)).toEqual(['GET /files/*']);
+		const decision = await explain(policy, {
+			method: 'GET',
+			claims: anonymous,
+			path: '/files/a',
+		});
+		expect(decision.decision.allow).toBe(true);
+	});
+
+	it('reports the earlier rule for an exact hit', async () => {
+		const { policy, report } = probe('/files/*path');
+		expect(report.operations[0]).toMatchObject({
+			status: 'public',
+			match: 'pattern',
+		});
+		const decision = await explain(policy, {
+			method: 'GET',
+			claims: anonymous,
+			path: '/files/a/b',
+		});
+		expect(decision.decision.allow).toBe(true);
+		expect(report.stale.map((rule) => rule.label)).toEqual([
+			'GET /files/*path',
+		]);
+	});
+
+	it('reports the earlier rule over an optional group', async () => {
+		const { policy, report } = probe('/things{/:id}', '/:x{/:y}');
+		const decision = await explain(policy, {
+			method: 'GET',
+			claims: anonymous,
+			path: '/things/7',
+		});
+		expect(decision.decision.allow).toBe(true);
+		expect(report.operations[0]).toMatchObject({
+			status: 'public',
+			match: 'pattern',
+		});
+	});
+
+	it('keeps the rule when an earlier optional group stops at two segments', async () => {
+		for (const earlier of ['/files/:a{/:b}']) {
+			const { policy, report } = probe('/files/*path', earlier);
+			expect(report.operations[0]).toMatchObject({
+				status: 'covered',
+				match: 'exact',
+			});
+			const decision = await explain(policy, {
+				method: 'GET',
+				claims: anonymous,
+				path: '/files/a/b/c',
+			});
+			expect(decision.decision.allow).toBe(false);
+		}
+		expect(probe('/files/*', '/:x/:y{/:z}').report.operations[0]).toMatchObject(
+			{ status: 'covered', match: 'exact' },
+		);
+	});
+
+	it('keeps the rule when the earlier one takes only some alternatives', () => {
+		const wildcard = probe('/files/*path', '/files/:name').report;
+		expect(wildcard.operations[0]).toMatchObject({
+			status: 'covered',
+			match: 'exact',
+		});
+		const group = probe('/things{/:id}', '/things/:id').report;
+		expect(group.operations[0]).toMatchObject({
+			status: 'covered',
+			match: 'exact',
+		});
+	});
+});
+
 describe('coverage: a rule an earlier one shadows', () => {
 	const staleOf = (rules: Rest) =>
 		coverage(denied(rules), [

@@ -1,4 +1,4 @@
-import { findRoute } from '../evaluation/rest-routes';
+import { findRoute, standInsOf, takesAll } from '../evaluation/rest-routes';
 import type { CompiledRestRoute } from '../rules';
 
 export interface OperationRoute {
@@ -38,7 +38,44 @@ export function findOperationRoute(
 		findRoute(routes, { route: path }, basePath) ??
 		findRoute(routes, { route: path }, basePath, true);
 	if (!hit) return undefined;
+	const taken = earlierTaking(routes, hit.route, path, basePath) ?? hit.route;
 	const match =
-		hit.route.method === '*' ? 'wildcard' : hit.exact ? 'exact' : 'pattern';
-	return { route: hit.route, match };
+		taken.method === '*'
+			? 'wildcard'
+			: taken === hit.route && hit.exact
+				? 'exact'
+				: 'pattern';
+	return { route: taken, match };
+}
+
+/**
+ * For an operation path that opens (a wildcard, or an optional group holding a
+ * parameter), `findRoute` stops at the rule that spells it. An earlier rule
+ * that takes every stand-in of it (a wildcard as one, two and three segments, an
+ * optional group both ways) meets those requests first at run time, so it is
+ * the rule that applies.
+ */
+function earlierTaking(
+	routes: readonly CompiledRestRoute[],
+	hit: CompiledRestRoute,
+	path: string,
+	basePath: string | undefined,
+): CompiledRestRoute | undefined {
+	if (standInsOf(path) || standInsOf(path, false, true) === undefined) {
+		return undefined;
+	}
+	for (const alternatives of [false, true]) {
+		const standIns = standInsOf(path, alternatives, true);
+		if (!standIns) continue;
+		const based = basePath ? standIns.map((s) => basePath + s) : undefined;
+		for (const candidate of routes.slice(0, routes.indexOf(hit))) {
+			if (
+				takesAll(candidate, standIns) ||
+				(based && takesAll(candidate, based))
+			) {
+				return candidate;
+			}
+		}
+	}
+	return undefined;
 }

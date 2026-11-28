@@ -50,7 +50,8 @@ line: `rulesPathOf` converts an OpenAPI path.
 the path, as `evaluateRest` would for a request with it. It does not promise
 more: an operation path holding a wildcard (`/files/*path`) or an optional group
 with a parameter (`/things{/:id}`) stands for several request shapes, so a
-matcher hit is never claimed for it. It is `uncovered` unless a rule spells it
+matcher hit is never claimed for it, except an earlier rule that takes all of its
+stand-ins (below). It is `uncovered` unless a rule spells it
 exactly (a rule `GET /files/:name` does not cover `GET /files/*path`; the rule is
 stale when no other operation uses it). Single-segment parameters
 (`/things/:thingId`) stay allowed as pattern hits.
@@ -112,9 +113,14 @@ already-matched route, and `evaluateRest` gives the same rule for a `path`, a
 `route` or both on the cases the spec lists. A route is matched without a
 request path through stand-in paths (each parameter a sentinel segment, each
 optional group with and without): an earlier rule takes it only if its matcher
-takes every alternative. Limit: a route that opens (a wildcard, or an optional
-group holding a parameter) is matched by its own spelling only, so it can
-disagree with a `path` caller when an earlier wildcard takes it. Only coverage,
+takes every alternative. A route that opens (a wildcard, or an optional group
+holding a parameter) is matched by its own spelling first, then coverage checks
+whether an earlier rule takes all its stand-ins (a wildcard as one segment and as
+two, an optional group both ways): if so, that earlier rule is the one reported
+(`match: 'pattern'`), as a request meets it first (`/:x/*` before `/files/*`).
+An earlier rule that takes only some of them (`/files/:name` before
+`/files/*path`) does not hide it. `evaluateRest` with a `route` that opens still
+uses its own spelling only, so it can disagree with a `path` caller. Only coverage,
 and only when no rule is found otherwise, reads a whole-segment brace
 (`/docs/{id}`) as a parameter. `evaluateRest` reads a `route` in the
 rules-file spelling, so `{ route: '/docs/{id}' }` falls to `global.unmatched`:
