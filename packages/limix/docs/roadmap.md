@@ -6,6 +6,15 @@ dates here, and the version something shipped in is the only number.
 ## Now
 
 - **1.0 API freeze** — the breaks found by the API review.
+- **Claims read only when a rule needs the caller** — a rule that does not name
+  the caller no longer forces the claims to be read.
+  ([#84](https://github.com/softistx/limix/issues/84))
+- **Constant object ids in relation terms** — a `const:` term names a fixed
+  object id in a relation check.
+  ([#78](https://github.com/softistx/limix/issues/78))
+- **A refusal code per `when` condition** — each condition carries its own
+  refusal code, so a consumer tells which one refused.
+  ([#79](https://github.com/softistx/limix/issues/79))
 
 ## Next
 

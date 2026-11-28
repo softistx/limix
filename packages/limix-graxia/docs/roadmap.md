@@ -5,7 +5,15 @@ are no dates here, and the version something shipped in is the only number.
 
 ## Now
 
-Nothing in progress: the next items are below.
+- **Public rules exempt from the non-null setup check** — a public rule on a
+  non-null field no longer fails the setup check.
+  ([#82](https://github.com/softistx/limix/issues/82))
+- **Request context in `mapRefusal`** — `mapRefusal` receives the request
+  context. ([#80](https://github.com/softistx/limix/issues/80))
+- **Opt out of `extensions.status`** — a refusal can be returned without the
+  `extensions.status` entry. ([#83](https://github.com/softistx/limix/issues/83))
+- **Lazy claims** — claims are read only when a rule needs the caller.
+  ([#84](https://github.com/softistx/limix/issues/84))
 
 ## Next
 

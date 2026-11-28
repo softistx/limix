@@ -5,7 +5,17 @@ are no dates here, and the version something shipped in is the only number.
 
 ## Now
 
-Nothing in progress: the next items are below.
+- **A guide for conditionally mounted routes** — how to guard routes that are
+  mounted only under some conditions.
+  ([#81](https://github.com/softistx/limix/issues/81))
+- **Lazy claims** — claims are read only when a rule needs the caller.
+  ([#84](https://github.com/softistx/limix/issues/84))
+- **Condition codes checked at setup** — a `when` condition's refusal code is
+  validated when the guard is set up. ([#79](https://github.com/softistx/limix/issues/79))
+- **`mapRefusal` context and `statusExtension` forwarded** — the guard passes
+  both options on to the GraphQL layer.
+  ([#80](https://github.com/softistx/limix/issues/80),
+  [#83](https://github.com/softistx/limix/issues/83))
 
 ## Next
 
