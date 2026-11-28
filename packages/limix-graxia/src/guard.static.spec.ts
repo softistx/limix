@@ -120,6 +120,22 @@ describe('guardSchema, static policy', () => {
 		expect(result.errors?.[0]?.extensions?.['status']).toBe(418);
 	});
 
+	test('without the plugin mapRefusal sees the resolver context of its own call', async () => {
+		const schema = guardSchema(fixtureSchema(), {
+			policy,
+			claims: () => claims.anon,
+			mapRefusal: (_r, _at, ctx: { lang?: string }) => ({
+				code: `${ctx.lang}.refused`,
+			}),
+		});
+		const [fr, en] = await Promise.all([
+			run(schema, '{ me }', { lang: 'fr' }),
+			run(schema, '{ me }', { lang: 'en' }),
+		]);
+		expect(fr.errors?.[0]?.message).toBe('fr.refused');
+		expect(en.errors?.[0]?.message).toBe('en.refused');
+	});
+
 	test('a relations function of the context reaches the rule', async () => {
 		const withRelations = compilePolicy(
 			definePolicy({

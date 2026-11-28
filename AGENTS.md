@@ -120,8 +120,8 @@ Declared divergences from janus:
   so any 0.x minor from 0.84 is accepted). With no peer-floor tooling, a new
   janus minor is untested until a limix-janus release.
 - `@softistx/limix-graxia` accepts any `@softistx/graxia` `>=0.18.0 <1.0.0`
-  (declared: it reads `definePlugin` and, through `./agent`, `needsOf`, so any
-  0.x minor from 0.18 is accepted). With no peer-floor tooling, a new graxia
+  (declared: it reads `definePlugin`, `createStateKey` and, through `./agent`,
+  `needsOf`, so any 0.x minor from 0.18 is accepted). With no peer-floor tooling, a new graxia
   minor is untested until a limix-graxia release. It also has a `./operations`
   subpath (`graphqlOperations` alone, importing only `graphql`, never graxia) for
   build-time tools such as `@softistx/limix-codegen`.

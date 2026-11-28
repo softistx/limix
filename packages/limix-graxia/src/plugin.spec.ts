@@ -7,6 +7,7 @@ import {
 	mutableSource,
 } from '@softistx/limix';
 import { guardSchema } from './guard';
+import type { LimixGraxiaOptions } from './options';
 import { limixGraxia } from './plugin';
 import { claims, fixtureSchema, policy } from './schema.fixtures';
 
@@ -206,6 +207,61 @@ describe('limixGraxia()', () => {
 			code: 'auth.errors.forbidden',
 			status: 403,
 		});
+	});
+
+	test('a refusal a resolver threw sees the context of its own operation, even with two in flight', async () => {
+		const schema = fixtureSchema();
+		const field = schema.getQueryType()?.getFields()['free'];
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let arrived = 0;
+		if (field) {
+			field.resolve = (async () => {
+				arrived++;
+				if (arrived === 2) release();
+				await gate;
+				throw new LimixRefusal('auth.errors.forbidden', 403);
+			}) as never;
+		}
+		const seen: { lang: string; limix: boolean }[] = [];
+		interface Host {
+			request: Request;
+			lang: string;
+		}
+		const options: LimixGraxiaOptions<Host> = {
+			policy,
+			claims: claimsOfRequest,
+			mapRefusal: (_refusal, _at, ctx) => {
+				seen.push({
+					lang: ctx.lang,
+					limix: (ctx as { limix?: unknown }).limix !== undefined,
+				});
+				return { code: `${ctx.lang}.refused` };
+			},
+		};
+		const graxia = createGraxia({
+			schema: guardSchema(schema, options),
+			plugins: [limixGraxia(options)],
+			context: ({ request }: { request: Request }) => ({
+				request,
+				lang: request.headers.get('x-lang') ?? 'none',
+			}),
+			onUnexpected: false,
+		});
+		const [fr, en] = await Promise.all([
+			post(graxia, '{ free }', { 'x-lang': 'fr' }),
+			post(graxia, '{ free }', { 'x-lang': 'en' }),
+		]);
+		const code = async (response: Response) =>
+			((await response.json()) as { errors: { message: string }[] }).errors[0]
+				?.message;
+		expect(await code(fr)).toBe('fr.refused');
+		expect(await code(en)).toBe('en.refused');
+		expect(seen.map((s) => s.lang).sort()).toEqual(['en', 'fr']);
+		// the context the hook sees is the one carrying `limix` (the plugin's addition)
+		expect(seen.every((s) => s.limix)).toBe(true);
 	});
 
 	test('a plain error shaped like a refusal stays masked', async () => {

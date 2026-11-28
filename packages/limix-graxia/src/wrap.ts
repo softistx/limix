@@ -89,6 +89,7 @@ async function enforce(
 			mapRefusal: options.mapRefusal,
 			at,
 			topLevel: top,
+			ctx,
 		});
 	const decision = await evaluateField(policy, {
 		type: at.type,
@@ -105,6 +106,7 @@ async function enforce(
 			mapRefusal: options.mapRefusal,
 			at,
 			topLevel: top,
+			ctx,
 		});
 }
 

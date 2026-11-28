@@ -32,8 +32,8 @@ export interface LimixGraphqlExtras<Ctx extends object = Empty> {
 	 * whichever options that guard got.
 	 */
 	limix: LimixAlxiaOptions<ServerContext<Ctx>>;
-	/** Rewords a refused field's GraphQL error (limix-graxia's `mapRefusal`; the REST `mapRefusal` is not used here). */
-	mapRefusal?: MapRefusal;
+	/** Rewords a refused field's GraphQL error (limix-graxia's `mapRefusal`; the REST `mapRefusal` is not used here). It gets the context of the operation as its third argument. */
+	mapRefusal?: MapRefusal<ServerContext<Ctx>>;
 	/** A named field that is non-null would turn a refusal into a null parent: `'refuse'` (default) rejects it. */
 	nonNull?: 'refuse' | 'allow';
 }

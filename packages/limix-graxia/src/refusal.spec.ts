@@ -82,6 +82,20 @@ describe('refusalError', () => {
 		).toBe('auth.errors.forbidden');
 	});
 
+	test('mapRefusal gets the context as its third argument', () => {
+		const ctx = { tenant: 'acme' };
+		const seen: unknown[] = [];
+		refusalError(forbidden, {
+			mapRefusal: (_refusal, _at, given) => {
+				seen.push(given);
+				return undefined;
+			},
+			ctx,
+		});
+		expect(seen).toEqual([ctx]);
+		expect(seen[0]).toBe(ctx);
+	});
+
 	test('options may forward undefined fields', () => {
 		const maybe = (flag: boolean | undefined) =>
 			refusalError(forbidden, { topLevel: flag, mapRefusal: undefined });

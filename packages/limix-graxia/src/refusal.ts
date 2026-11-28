@@ -5,7 +5,9 @@ import type { MapRefusal, RefusalAt } from './options';
 /** What `refusalError` takes beside the refusal. */
 export interface RefusalErrorOptions {
 	/** Rewords the refusal's code, message or status. */
-	mapRefusal?: MapRefusal | undefined;
+	mapRefusal?: MapRefusal<never> | undefined;
+	/** The context of the operation, handed to `mapRefusal` as its third argument. */
+	ctx?: unknown;
 	/** Where the refusal happened. */
 	at?: RefusalAt | undefined;
 	/** Whether the field is a top-level field of the operation (its HTTP status applies); defaults to `at.root`. */
@@ -26,11 +28,15 @@ export function refusalError(
 ): GraphQLError {
 	const { mapRefusal, at } = options;
 	const topLevel = options.topLevel ?? at?.root === true;
-	const mapped = mapRefusal?.(refusal, {
-		type: at?.type ?? '',
-		field: at?.field ?? '',
-		...(at?.root === undefined ? {} : { root: at.root }),
-	});
+	const mapped = (mapRefusal as MapRefusal<object> | undefined)?.(
+		refusal,
+		{
+			type: at?.type ?? '',
+			field: at?.field ?? '',
+			...(at?.root === undefined ? {} : { root: at.root }),
+		},
+		options.ctx as object,
+	);
 	const code = mapped?.code ?? refusal.code;
 	const status = mapped?.status ?? refusal.status;
 	const params = Object.keys(refusal.params).length > 0;

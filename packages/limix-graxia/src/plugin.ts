@@ -1,8 +1,21 @@
-import { definePlugin, type Empty, type OnExecuteDone } from '@softistx/graxia';
+import {
+	createStateKey,
+	definePlugin,
+	type Empty,
+	type OnExecuteDone,
+	type OnExecutePayload,
+} from '@softistx/graxia';
 import { pluginContext } from './claims';
 import { isGuarded } from './guard';
 import { checkOptions, type LimixGraxiaOptions } from './options';
 import { remapPayload } from './remap';
+
+/**
+ * The context of the operation, kept in graxia's per-operation state (forked
+ * for each operation of a socket), never in this module's or the plugin's
+ * scope: `mapRefusal` must only ever see the context of its own operation.
+ */
+const CONTEXT = createStateKey<object>('limix-graxia.context');
 
 /**
  * The graxia plugin of `guardSchema()`: adds `ctx.limix.claims()` (read once per
@@ -23,10 +36,14 @@ export function limixGraxia<Ctx extends object = Empty>(
 	options: LimixGraxiaOptions<Ctx>,
 ) {
 	checkOptions('limixGraxia()', options);
-	const remap = () => (done: OnExecuteDone) => {
-		if (done.result !== undefined) {
-			done.setResult(remapPayload(done.result, options.mapRefusal));
-		}
+	const remap = ({ args, state }: OnExecutePayload<Ctx>) => {
+		const ctx = args.contextValue;
+		state.set(CONTEXT, ctx);
+		return (done: OnExecuteDone) => {
+			if (done.result !== undefined) {
+				done.setResult(remapPayload(done.result, options.mapRefusal, ctx));
+			}
+		};
 	};
 	return definePlugin<Ctx>()({
 		name: 'limix',
@@ -37,8 +54,9 @@ export function limixGraxia<Ctx extends object = Empty>(
 				);
 			}
 		},
-		onContext: ({ context }) =>
-			pluginContext(
+		onContext: ({ context, state }) => {
+			state.set(CONTEXT, context);
+			return pluginContext(
 				() => options.claims(context),
 				() => {
 					const { relations } = options;
@@ -46,11 +64,12 @@ export function limixGraxia<Ctx extends object = Empty>(
 						? relations(context)
 						: relations;
 				},
-			),
+			);
+		},
 		onExecute: remap,
 		onSubscribe: remap,
-		onResultChunk: ({ chunk, setChunk }) => {
-			const next = remapPayload(chunk, options.mapRefusal);
+		onResultChunk: ({ chunk, setChunk, state }) => {
+			const next = remapPayload(chunk, options.mapRefusal, state.get(CONTEXT));
 			if (next !== chunk) setChunk(next);
 		},
 	});

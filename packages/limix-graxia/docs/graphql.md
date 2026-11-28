@@ -49,7 +49,7 @@ interface LimixGraxiaOptions<Ctx extends object = Empty> {
   policy: CompiledPolicy | PolicySource
   claims: (ctx: Ctx) => Claims | Promise<Claims>
   relations?: RelationChecker | ((ctx: Ctx) => RelationChecker)
-  mapRefusal?: MapRefusal  // (refusal: Refusal, at: RefusalAt) => RefusalAnswer | undefined
+  mapRefusal?: MapRefusal<Ctx>  // (refusal: Refusal, at: RefusalAt, ctx: Ctx) => RefusalAnswer | undefined
   nonNull?: 'refuse' | 'allow'
   onUnavailable?: () => void
 }
@@ -62,7 +62,7 @@ A bare `LimixGraxiaOptions` means a context that reads nothing.
 | `policy` | `CompiledPolicy \| PolicySource` | required | The rules. A compiled policy is fixed and checked against the schema at setup; a [source](https://github.com/softistx/limix/blob/develop/packages/limix/docs/remote.md) (`mutableSource`, the remote client) is read on every call, may hold none, and has each policy it holds checked against the schema once (see [a policy that does not fit](#a-policy-that-does-not-fit-the-schema)) |
 | `claims` | `(ctx) => Claims \| Promise<Claims>` | required | Who is calling. Read once per operation with the plugin, once per governed field without it, and only when the matched rule needs the caller (not for a `public` rule or `unmatched: allow`; see [claims](#claims-through-the-graxia-context-option)); must return an object |
 | `relations` | `RelationChecker \| (ctx) => RelationChecker` | none | Answers the rules' relation checks, for instance `janusRelations()` of `@softistx/limix-janus`. A function of the context is called once per operation with the plugin, once per governed field without it. A static policy whose rules use relations throws at setup without it |
-| `mapRefusal` | `(refusal, at) => { code?, message?, status? } \| undefined` | none | Rewords a refusal's code, message or status. Return `undefined` to keep it |
+| `mapRefusal` | `(refusal, at, ctx) => { code?, message?, status? } \| undefined` | none | Rewords a refusal's code, message or status; `ctx` is the context of the operation the refusal belongs to. Return `undefined` to keep it |
 | `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | What a static policy does with a named non-null field, see [the non-null rule](#the-non-null-rule) |
 | `onUnavailable` | `() => void` | none | Called once each time a policy source stops holding a policy |
 
@@ -214,6 +214,34 @@ const byCondition: MapRefusal = (refusal) =>
     : undefined
 ```
 
+`mapRefusal` also gets the context of the operation as its third argument, so
+a refusal can be worded for the caller, in their language for instance. It is
+always the context of the operation the refusal belongs to: two operations in
+flight, or two subscriptions on one socket, each see their own. A function of
+two arguments keeps working.
+
+```ts
+import type { MapRefusal } from '@softistx/limix-graxia'
+
+interface Host { request: Request }
+
+const wording: Record<string, Record<string, string>> = {
+  fr: { 'auth.errors.forbidden': 'Accès refusé' },
+  en: { 'auth.errors.forbidden': 'Access denied' },
+}
+
+// The language of the request the refusal belongs to.
+const byLanguage: MapRefusal<Host> = (refusal, _at, ctx) => {
+  const lang = ctx.request.headers.get('accept-language')?.slice(0, 2) ?? 'en'
+  const message = wording[lang]?.[refusal.code]
+  return message === undefined ? undefined : { message }
+}
+```
+
+For a refusal a resolver threw itself, `ctx` is the context the whole
+operation runs with: the host context plus what the plugin added (`limix`).
+Without the plugin (`guardSchema` alone) it is the resolver's own context.
+
 ```ts
 interface RefusalAt { type: string; field: string; root?: boolean }
 interface RefusalAnswer { code?: string; message?: string; status?: number }
@@ -222,9 +250,10 @@ interface RefusalAnswer { code?: string; message?: string; status?: number }
 `at.type` is `''` for a refusal a resolver threw itself (below): a result's
 error carries the field and its path but not its parent type.
 
-`refusalError(refusal, { mapRefusal?, at?, topLevel? })` builds the same error;
+`refusalError(refusal, { mapRefusal?, at?, topLevel?, ctx? })` builds the same error;
 `topLevel` says whether it sits at the top of the operation (it asks for the
-`http` status) and defaults to `at.root`. Use it when you call `evaluateField`
+`http` status) and defaults to `at.root`; `ctx` is handed to `mapRefusal` as its
+third argument. Use it when you call `evaluateField`
 yourself and want the same shape:
 
 ```ts
