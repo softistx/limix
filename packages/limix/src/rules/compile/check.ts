@@ -79,6 +79,15 @@ export function checkRegistry(
 	return compiled;
 }
 
+/**
+ * Whether `entry` is a condition entry the registry accepts: a function, or an
+ * object with a function `check` and a non-blank `code` when it has one. What
+ * `compilePolicy` takes as a `conditions` value, for callers that list names.
+ */
+export function isConditionEntry(entry: unknown): entry is ConditionEntry {
+	return typeof compileEntry('', entry) !== 'string';
+}
+
 /** Resolves `when` names to conditions, recording the unknown ones. */
 export function resolveConditions(
 	rule: Rule,

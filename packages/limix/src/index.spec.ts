@@ -62,6 +62,7 @@ test('the public surface', () => {
 		'evaluateRest',
 		'explain',
 		'holdsPermission',
+		'isConditionEntry',
 		'isLimixRefusal',
 		'isPolicySource',
 		'mutableSource',
