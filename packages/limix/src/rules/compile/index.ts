@@ -4,14 +4,12 @@ import type { Rules } from '../schema';
 import {
 	checkContradictions,
 	checkParams,
-	checkRegistry,
 	checkTerms,
-	type Registry,
-	resolveConditions,
 	usesRelations,
 } from './check';
 import { graphqlEntries, normalisePattern, restEntries } from './entries';
 import { compileMatcher } from './matcher';
+import { checkRegistry, type Registry, resolveConditions } from './registry';
 import type {
 	CompiledGraphqlEntry,
 	CompiledPolicy,
@@ -19,7 +17,7 @@ import type {
 	CompileOptions,
 } from './types';
 
-export { isConditionEntry } from './check';
+export { isConditionEntry } from './registry';
 export type {
 	CompiledGraphqlEntry,
 	CompiledPolicy,
