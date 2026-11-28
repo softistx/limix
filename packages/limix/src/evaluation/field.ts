@@ -44,7 +44,7 @@ export async function decideField(
 	const entry = graphqlEntry(policy, call.type, call.field);
 	if (!entry) {
 		const root = call.root ?? ROOT_TYPES.has(call.type);
-		const open = !root || policy.global.unmatched !== 'deny';
+		const open = !root || policy.global.unmatched === 'allow';
 		steps.push({
 			kind: 'unmatched',
 			label: root

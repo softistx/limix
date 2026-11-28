@@ -128,7 +128,8 @@ async function unmatched(
 	read: () => Promise<Claims>,
 	steps: Step[],
 ): Promise<Decision> {
-	const open = policy.global.unmatched !== 'deny';
+	// Anything but a known `allow` denies: a hand-built policy never opens by accident.
+	const open = policy.global.unmatched === 'allow';
 	steps.push({
 		kind: 'unmatched',
 		label: `no rule names ${method} ${call.route ?? call.path}, and \`global.unmatched\` is ${policy.global.unmatched}`,

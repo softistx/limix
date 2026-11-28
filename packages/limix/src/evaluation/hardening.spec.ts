@@ -377,3 +377,35 @@ describe('a hand-built term with a malformed constant', () => {
 		});
 	}
 });
+
+describe('a hand-built policy with an unknown unmatched value', () => {
+	const compiled = policyOf({ global: { unmatched: 'allow' } });
+	const forged = {
+		...compiled,
+		global: { ...compiled.global, unmatched: 'bogus' },
+	} as never;
+
+	it('refuses a REST call no rule names, rather than letting it through', async () => {
+		const decision = await evaluateRest(forged, {
+			method: 'GET',
+			path: '/nothing',
+			claims: user(),
+		});
+		expect(decision.allow).toBe(false);
+	});
+
+	it('refuses a root field no rule names, and leaves a nested one to its parent', async () => {
+		const root = await evaluateField(forged, {
+			type: 'Query',
+			field: 'nothing',
+			claims: anonymous,
+		});
+		expect(root.allow).toBe(false);
+		const nested = await evaluateField(forged, {
+			type: 'Note',
+			field: 'body',
+			claims: anonymous,
+		});
+		expect(nested.allow).toBe(true);
+	});
+});
