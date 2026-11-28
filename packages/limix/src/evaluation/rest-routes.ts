@@ -120,7 +120,7 @@ export function findRoute(
  * for one that does not parse: such a route is matched by its own spelling
  * only, except an unparsable one, which stands for itself. With `open`, a
  * route that opens gets stand-ins too (coverage asks): a wildcard stands for
- * one segment and for two.
+ * one, two and three segments.
  */
 export function standInsOf(
 	route: string,
@@ -148,6 +148,7 @@ export function standInsOf(
 				out = out.flatMap((alt) => [
 					alt + SENTINEL,
 					`${alt}${SENTINEL}/${SENTINEL}`,
+					`${alt}${SENTINEL}/${SENTINEL}/${SENTINEL}`,
 				]);
 			} else {
 				const text = token.type === 'text' ? token.value : SENTINEL;

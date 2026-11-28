@@ -51,7 +51,7 @@ export function findOperationRoute(
 /**
  * For an operation path that opens (a wildcard, or an optional group holding a
  * parameter), `findRoute` stops at the rule that spells it. An earlier rule
- * that takes every stand-in of it (a wildcard as one segment and as two, an
+ * that takes every stand-in of it (a wildcard as one, two and three segments, an
  * optional group both ways) meets those requests first at run time, so it is
  * the rule that applies.
  */
