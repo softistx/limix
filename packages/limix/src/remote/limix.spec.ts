@@ -4,6 +4,7 @@ import { evaluateRest } from '../evaluation/rest';
 import { DEFAULT_TYP } from './defaults';
 import { codes, HOUR, make, settled, track } from './harness.fixtures';
 import { rulesFor, T0 } from './publisher.fixtures';
+import type { RemotePolicyOptions } from './types';
 
 const when = (name: string) => ({
 	limix: 1,
@@ -158,6 +159,23 @@ describe('remotePolicy: object-form conditions', () => {
 		expect(decision.allow ? null : decision.refusal.code).toBe(
 			'auth.errors.closed',
 		);
+	});
+});
+
+describe('remotePolicy: condition option types', () => {
+	it('accepts { check, code } and rejects a code without a check', () => {
+		const base = { rulesUrl: 'https://x.test/rules', audience: 'a' };
+		const ok: RemotePolicyOptions = {
+			...base,
+			conditions: { owner: { check: () => true, code: 'auth.errors.x' } },
+		};
+		const bad: RemotePolicyOptions = {
+			...base,
+			// @ts-expect-error a `code` without a `check` is no ConditionEntry
+			conditions: { owner: { code: 'x' } },
+		};
+		expect(Object.keys(ok.conditions ?? {})).toEqual(['owner']);
+		expect(Object.keys(bad.conditions ?? {})).toEqual(['owner']);
 	});
 });
 

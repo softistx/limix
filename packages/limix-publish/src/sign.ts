@@ -72,9 +72,13 @@ function namesOf(
 	if (conditions === undefined) return [...conditionNames(parsed)];
 	if (Array.isArray(conditions)) return conditions;
 	const map = conditions as Readonly<Record<string, unknown>>;
-	return Object.keys(map).filter(
-		(name) => typeof map[name] === 'function' || typeof map[name] === 'object',
-	);
+	return Object.keys(map).filter((name) => {
+		const entry = map[name];
+		return (
+			typeof entry === 'function' ||
+			(entry !== null && typeof entry === 'object')
+		);
+	});
 }
 
 /**

@@ -54,7 +54,8 @@ The response body is a compact JWS with:
   would misread.
 
 The `rules` claim goes through `parseRules` and `compilePolicy`, with the
-`conditions` option. A rule that names a condition you did not register is
+`conditions` option (each entry a function or `{ check, code? }`, see
+[`when`](rules.md#when)). A rule that names a condition you did not register is
 refused: a remote file carries no code, only the names of predicates your
 service registers.
 
@@ -83,8 +84,9 @@ check and its readers agree. A token past its `exp` is returned with
 
 Options: `audience` (required), `issuer`, `typ` (default `DEFAULT_TYP`,
 `limix-rules+jwt`), `conditions` (default none: a rule naming a condition is
-refused; an entry is a function or `{ check, code }`, see [`when`](rules.md#when)) and `now` (milliseconds, default `Date.now`). `ALGORITHMS`, exported
-beside it, lists the four algorithms a token may use.
+refused; an entry is a function or `{ check, code? }`, see
+[`when`](rules.md#when)) and `now` (milliseconds, default `Date.now`).
+`ALGORITHMS`, exported beside it, lists the four algorithms a token may use.
 
 ```ts
 import { verifyRules } from '@softistx/limix/remote'
@@ -272,7 +274,7 @@ const policy = remotePolicy({
 | `audience` | required | Required `aud` |
 | `typ` | `limix-rules+jwt` | Required `typ` header |
 | `jwksUri`, `issuer` | one of them | Where keys come from; `issuer` is also checked as `iss` |
-| `conditions` | none | The predicates a rule's `when` may name |
+| `conditions` | none | The predicates a rule's `when` may name: a function or `{ check, code? }` each |
 | `trustedKeys` | none | JWK thumbprints a stored key set may hold |
 | `timeoutMs` | 10 000 | Per pull, discovery, key fetch and store read |
 | `intervalMs` | 60 000 | Poll period |

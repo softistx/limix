@@ -539,12 +539,13 @@ that code instead of `auth.errors.forbidden`, still with status 403 and the same
 `params.condition`. A condition that throws lands here too; its message is in
 the step's `note`.
 
-## a condition is a function or { check, code? }: `code` must be a non-empty string
+## a condition is a function or { check, code? }
 
 `compilePolicy` throws a `RulesError` with the path `conditions.<name>`: the
 registered entry is not a function, nor an object with a function `check` and,
-when present, a non-empty string `code`; the message ends with the field at
-fault (`check` must be a function, or `code` must be a non-empty string). Every
+when present, a non-empty string `code`. For an object entry the message ends
+with the field at fault (`check` must be a function, or `code` must be a
+non-empty string); an entry that is not an object gets the bare message. Every
 entry is checked, including one no rule names. A method `check` is called on its
 entry, so `this` works. Fix the registration:
 
