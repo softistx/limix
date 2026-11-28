@@ -350,15 +350,16 @@ throws at setup for any named non-null field, with a message naming the field
 and both cures: make it nullable, or pass `nonNull: 'allow'` when the null
 parent is what you want.
 
+```ts
+guardSchema(schema, { ...options, nonNull: 'allow' })
+```
+
 A `public: true` rule is exempt: a static public rule never refuses, so a
 public `health: String!` root field passes under `'refuse'` and the check keeps
 guarding every other non-null field. The exemption covers a rule that is
 `public` and nothing else; a hand-built rule with `roles`, `permissions`, `when`
-or `relations` beside `public` can still refuse and is checked.
-
-```ts
-guardSchema(schema, { ...options, nonNull: 'allow' })
-```
+or `relations` beside `public` can still refuse and is checked, and a rule that
+only asks `authenticated` is not `public`, so it is checked too.
 
 A `Type.*` rule (the field `*` of a type, `'Note.*'` in `definePolicy`) covers every field of the type that has no rule of its own, so
 the same rule applies to every non-null field it covers: the message names the

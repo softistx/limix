@@ -150,7 +150,8 @@ order.
 9. **A non-root type.** `'Author.email'` guards the field wherever an `Author`
    appears, through `book { author { email } }` too. The field is nullable so
    that a refusal nulls it and leaves the author: limix refuses at setup a
-   named non-null field, since its refusal would null the parent
+   named non-null field, since its refusal would null the parent (a rule that
+   is `public` and nothing else never refuses, so it is exempt)
    (`nonNull`, in [the graxia guide](../../packages/limix-graxia/docs/graphql.md#the-non-null-rule)).
 
 ## Keeping it current

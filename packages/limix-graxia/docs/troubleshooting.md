@@ -154,9 +154,10 @@ claims: async (ctx) => (await verify(ctx.request)) ?? { authenticated: false }
 ### `auth.errors.unauthenticated`, `auth.errors.forbidden`, `auth.errors.not-found`
 
 **When:** a field's rule refuses the caller. `extensions.status` is 401, 403
-and 404, and a refused top-level field also asks for that HTTP status.
-**Why:** the claims do not meet the rule: not signed in, or a role, permission
-or relation is missing. A root field with no rule is refused too under
+and 404 (unless `statusExtension: false`), and a refused top-level field also
+asks for that HTTP status.
+**Why:** the claims do not meet the rule: not signed in, or a role, permission,
+relation or `when` condition is missing or fails. A root field with no rule is refused too under
 `unmatched: deny`.
 **Fix:** check the claims your `claims` option returns (a missing `scope`
 makes every permission fail), the rule, and the

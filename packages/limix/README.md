@@ -424,8 +424,9 @@ token never follows one. See [remote](docs/remote.md).
 - **Unions that grow.** A union this package outputs (`RemotePolicyErrorCode`,
   `StepKind`, `CoverageStatus`, the `kind` of a stale rule) may gain a member in
   a minor release after 1.0. Handle an unknown member (a `default` branch)
-  instead of closing the switch. `TermStep` gains an optional `code` (a failing
-  `when` condition's registered code).
+  instead of closing the switch.
+- **Optional fields grow too.** `TermStep` gains an optional `code` (a failing
+  `when` condition's registered code); read it as possibly absent.
 - **Wire values.** The package exports the values that cross a boundary: the
   refusal codes, `LIMIX_FORMAT_VERSION`, `ALGORITHMS` and `DEFAULT_TYP`, the
   `typ` a publisher writes and a reader requires. It exports no log sentence

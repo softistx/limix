@@ -327,7 +327,8 @@ graphql:
   appears, a list of notes included. It is evaluated once for each field the
   request selects, so it costs one evaluation per field and per object.
 - With `@softistx/limix-graxia`, a static policy under `nonNull: 'refuse'`
-  refuses a wildcard that covers a non-null field; see its
+  refuses a wildcard that covers a non-null field, unless the wildcard is
+  `public` and nothing else (it never refuses); see its
   [guide](https://github.com/softistx/limix/blob/develop/packages/limix-graxia/docs/graphql.md#the-non-null-rule).
 
 ## Terms of a rule

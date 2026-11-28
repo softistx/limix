@@ -25,7 +25,10 @@ export type RefusalErrorOptions<Ctx extends object = Empty> = {
 	  }
 );
 
-/** What the internal builder takes: one plain object, the hook and its context paired by the caller. */
+/**
+ * What the internal builder takes: one plain object, the hook and its context
+ * paired by the caller.
+ */
 export interface BuildRefusalOptions {
 	mapRefusal?: MapRefusal<never> | undefined;
 	ctx?: unknown;
