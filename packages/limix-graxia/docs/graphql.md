@@ -66,6 +66,7 @@ A bare `LimixGraxiaOptions` means a context that reads nothing.
 | `mapRefusal` | `(refusal, at, ctx) => { code?, message?, status?, params? } \| undefined` | none | Rewords a refusal's code, message, status or params; `ctx` is the context of the operation the refusal belongs to. Return `undefined` to keep it |
 | `nonNull` | `'refuse' \| 'allow'` | `'refuse'` | What a static policy does with a named non-null field, see [the non-null rule](#the-non-null-rule) |
 | `statusExtension` | `boolean` | `true` | `false` leaves `extensions.status` off every refusal, for an API whose clients expect only the other extensions; see [Refusals and their extensions](#refusals-and-their-extensions). Anything but a boolean throws at setup |
+| `fits` | `(policy: CompiledPolicy) => boolean` | none | An extra check on each policy a source holds, beyond the schema check: one it rejects answers 503 `policy-mismatch`. Judged once per held policy; for a source only, a static policy is yours to check. Anything but a function throws at setup |
 | `onUnavailable` | `() => void` | none | Called once each time a policy source stops holding a policy |
 
 ## Claims through the graxia `context` option
@@ -269,7 +270,7 @@ operation's context.
 
 ```ts
 interface RefusalAt { type: string; field: string; root?: boolean }
-interface RefusalAnswer { code?: string; message?: string; status?: number }
+interface RefusalAnswer { code?: string; message?: string; status?: number /* 400–599 */; params?: Record<string, unknown> | null }
 ```
 
 `at.type` is `''` for a refusal a resolver threw itself (below): a result's

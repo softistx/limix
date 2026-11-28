@@ -59,7 +59,7 @@ export function makeGuard(
 			}
 			let ok = checked.get(held);
 			if (ok === undefined) {
-				ok = fits(held, schema);
+				ok = fits(held, schema) && (options.fits?.(held) ?? true);
 				checked.set(held, ok);
 			}
 			report(ok ? held : null);

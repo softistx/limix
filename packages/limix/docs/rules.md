@@ -136,7 +136,8 @@ Any other top-level key throws.
 - `unmatched` (required): `allow` or `deny`. What a REST path, or a GraphQL root
   field, that no rule names is answered. `deny` makes the file the exhaustive
   list of what the service exposes. It is required so that leaving a door open
-  is written down.
+  is written down. Only `allow` opens: any other value, a hand-built policy's
+  typo included, denies.
 - `basePath`: a prefix put before every REST pattern, e.g. `/api`.
 
 ### REST rules

@@ -461,7 +461,7 @@ closed and reads the source once per request.
 | Situation | Answer |
 | --- | --- |
 | The source holds none | 503 `limix.errors.unavailable`, `params.reason: 'no-policy'`; claims not read |
-| The held policy does not fit the app's routes | 503, `params.reason: 'policy-mismatch'` |
+| The held policy does not fit the app's routes, or a rung or condition code is outside `auth.errors.` (GraphQL too) | 503, `params.reason: 'policy-mismatch'` |
 | A source's rules use relations and there is no `relations` | 503, `params.reason: 'no-relation-checker'` |
 
 `onUnavailable` runs once per outage and is re-armed when a fitting policy is
@@ -473,7 +473,7 @@ fitting one seen by the REST guard, ends it, so the next outage is reported
 again, with or without the REST guard. `policy-mismatch` is decided once per policy, on the first request
 (routes are declared after `use()`), and has these causes:
 
-- a relation rung's `code`, or a `when` condition's registered `code`, outside `auth.errors.`;
+- a relation rung's `code`, or a `when` condition's registered `code`, outside `auth.errors.` (on `limixGraphql` too: its field guard answers `policy-mismatch` for it, and `onMismatch` hears it once per policy for the options `limixGuard` shares);
 - a REST rule that no route of the app takes (a typo, a removed route).
 
 The check also looks at every route and socket of `app`: one whose chain does

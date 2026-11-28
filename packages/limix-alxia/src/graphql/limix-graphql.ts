@@ -5,11 +5,7 @@ import {
 	type ServerContext,
 } from '@softistx/alxia-graphql';
 import type { ContextOf, CoreContext, GraxiaPlugin } from '@softistx/graxia';
-import {
-	type CompiledPolicy,
-	isPolicySource,
-	type PolicySource,
-} from '@softistx/limix';
+import { type CompiledPolicy, isPolicySource } from '@softistx/limix';
 import {
 	guardSchema,
 	type LimixGraxiaOptions,
@@ -17,6 +13,7 @@ import {
 	type MapRefusal,
 } from '@softistx/limix-graxia';
 import { registerEndpoints } from '../endpoints';
+import { reportMismatch } from '../mismatch';
 import { checkOptions, type LimixAlxiaOptions } from '../options';
 import { outageOf } from '../outage';
 import { refusalCodeProblems } from '../setup-check';
@@ -61,39 +58,17 @@ type ProvidesContext<Provided, Required> = Provided extends Required
 		};
 
 /**
- * A source as the field guard reads it: a held policy with a rung or condition
- * code outside `auth.errors.` counts as none held (503, as the REST guard
- * answers `policy-mismatch` for it), checked once per policy. Static policies
- * are refused at setup instead.
+ * What `fits` means for the field guard: a held policy with a rung or condition
+ * code outside `auth.errors.` does not fit (503 `policy-mismatch`, as the REST
+ * guard answers), reported once per policy for the options. Static policies are
+ * refused at setup instead.
  */
-function codeChecked(
-	source: PolicySource,
-	onMismatch: ((problems: readonly string[]) => void) | undefined,
-): PolicySource {
-	const verdicts = new WeakMap<CompiledPolicy, boolean>();
-	return Object.create(source, {
-		current: {
-			value() {
-				const held = source.current();
-				if (held === null) return null;
-				let ok = verdicts.get(held);
-				if (ok === undefined) {
-					const problems = refusalCodeProblems(held);
-					ok = problems.length === 0;
-					verdicts.set(held, ok);
-					if (!ok) {
-						if (onMismatch) onMismatch(problems);
-						else {
-							console.error(
-								`limix-alxia: the policy does not fit the app, every request is refused with 503:\n- ${problems.join('\n- ')}`,
-							);
-						}
-					}
-				}
-				return ok ? held : null;
-			},
-		},
-	});
+function codeFits(limix: LimixAlxiaOptions<never>) {
+	return (policy: CompiledPolicy): boolean => {
+		const problems = refusalCodeProblems(policy);
+		if (problems.length > 0) reportMismatch(limix, policy, problems);
+		return problems.length === 0;
+	};
 }
 
 /** What the field guard of limix-graxia takes, read off the guard's options. */
@@ -105,9 +80,8 @@ function graxiaOptions<Ctx extends object>({
 }: LimixGraphqlExtras<Ctx>): LimixGraxiaOptions<ServerContext<Ctx>> {
 	const watched = outageOf(limix).watch(limix.policy);
 	return {
-		policy: isPolicySource(watched)
-			? codeChecked(watched, limix.onMismatch)
-			: watched,
+		policy: watched,
+		fits: codeFits(limix),
 		claims: limix.claims,
 		...(limix.relations === undefined ? {} : { relations: limix.relations }),
 		// One outage for REST and GraphQL: limix-graxia reports through the state

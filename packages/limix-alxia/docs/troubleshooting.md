@@ -109,9 +109,11 @@ limixGraphql(app, { schema, limix, statusExtension: false })
 
 ### `evaluateRest: the claims function must return a claims object`
 
-**When:** the `claims` function of `limixGuard` (or of `limixGraphql`'s `limix`)
-resolves to `undefined`, `null` or anything but an object. The prefix is the
-core evaluator's, `evaluateRest` for a route and `evaluateField` for a field.
+### `limix-graxia: `claims` must return a claims object ({ authenticated: boolean, ... })`
+
+**When:** the `claims` function of `limixGuard` (REST, the first message) or of
+`limixGraphql`'s `limix` (GraphQL, graxia's message) resolves to `undefined`,
+`null` or anything but an object.
 **Why:** a rule never runs on claims it did not get.
 **Fix:** return an object, `{}` for an anonymous caller:
 
@@ -216,8 +218,9 @@ relations:
 
 A policy from a source is not thrown on: the REST guard answers
 the `policy-mismatch` entry under Refusals, and `limixGraphql`'s field guard
-answers 503 `limix.errors.unavailable` (a source holding such a policy counts as
-holding none) until a valid policy is swapped in.
+answers 503 `policy-mismatch` the same way, until a valid policy is swapped in.
+`onMismatch` (else `console.error`) hears it once per policy, even with
+`limixGuard` and `limixGraphql` on one options object.
 
 ### `<limixGuard() | limixGraphql()>: the policy does not fit:` `- <where>: the condition "<name>"'s code "<code>" is outside `auth.errors.`, ...`
 

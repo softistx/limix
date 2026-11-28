@@ -39,6 +39,15 @@ describe('checkOptions', () => {
 		expect(() => checkOptions('t()', ok)).not.toThrow();
 	});
 
+	test('fits is a function', () => {
+		expect(() => checkOptions('t()', { ...ok, fits: 'no' as never })).toThrow(
+			'`fits` is a function',
+		);
+		expect(() =>
+			checkOptions('t()', { ...ok, fits: () => true }),
+		).not.toThrow();
+	});
+
 	test('a static policy that uses relations needs a checker', () => {
 		const relational = { ...policy, usesRelations: true };
 		expect(() => checkOptions('t()', { ...ok, policy: relational })).toThrow(

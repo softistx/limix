@@ -186,7 +186,9 @@ that is not an object type, on a field the type lacks, or on a Subscription
 field with a relation whose `from` reads `source.` (a subscription starts with
 no source). A source is never
 checked when a policy is swapped in, so the guard checks each policy it holds,
-once, and fails closed rather than leave that rule unenforced.
+once, and fails closed rather than leave that rule unenforced. The `fits`
+option adds a check of your own (limix-alxia's `limixGraphql` uses it for a
+refusal code its host cannot read): a policy it rejects answers the same way.
 **Fix:** correct the rules file and swap it in; the next call is served. To
 find the line before deploy, check the file against the schema in a spec with
 a static policy, which lists each problem:

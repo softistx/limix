@@ -145,6 +145,39 @@ describe('guardSchema, policy source', () => {
 		}
 	});
 
+	test('a held policy `fits` rejects answers 503 policy-mismatch, judged once, until another is swapped in', async () => {
+		const other = compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'allow' },
+				graphql: { Query: { open: { public: true } } },
+			}),
+		);
+		const source = mutableSource(open);
+		const judged: unknown[] = [];
+		let reports = 0;
+		const schema = guardSchema(fixtureSchema(), {
+			policy: source,
+			claims: () => claims.admin,
+			fits: (held) => {
+				judged.push(held);
+				return held !== open;
+			},
+			onUnavailable: () => reports++,
+		});
+		const refused = await run(schema, '{ open }');
+		expect(refused.errors?.[0]?.extensions).toMatchObject({
+			code: 'limix.errors.unavailable',
+			status: 503,
+			params: { reason: 'policy-mismatch' },
+		});
+		await run(schema, '{ open me }');
+		expect(judged).toEqual([open]);
+		expect(reports).toBe(1);
+		source.swap(other);
+		expect((await run(schema, '{ open }')).data).toEqual({ open: 'open' });
+	});
+
 	test('an empty source refuses before reading the claims, so a policy landing meanwhile never judges the call', async () => {
 		const source = mutableSource();
 		const misspelt = compilePolicy(

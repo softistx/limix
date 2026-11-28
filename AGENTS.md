@@ -110,7 +110,7 @@ Declared divergences from janus:
 - No plugin machinery (`plugins/`, `plugin-index.ts`, `plugin-manifests.spec.ts`):
   limix is not a plugin marketplace.
 - No `check:type-counts` step: the type tests (about 106 `@ts-expect-error`
-  cases over 19 spec files, `define.spec.ts` the largest) are read in review; the
+  cases over 19 spec files, `register.spec.ts` the largest) are read in review; the
   count tooling comes back if they grow.
 - No peer-floor tooling (`run-on-peer-floor`, `run-in-floor-project`,
   `newest-peers`, `test-retry`) and no `nightly.yml`: the floor matrices exist
