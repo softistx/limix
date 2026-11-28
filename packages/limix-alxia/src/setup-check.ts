@@ -94,8 +94,8 @@ export const refusalCodeProblems = (policy: CompiledPolicy): string[] =>
 	refusalCodeIssues(policy).map(text);
 
 /**
- * What a policy gets wrong against the routes it guards: a rung code outside
- * `auth.errors.`, and a REST rule no route of the app can take (a typo that
+ * What a policy gets wrong against the routes it guards: a rung or condition
+ * code outside `auth.errors.`, and a REST rule no route of the app can take (a typo that
  * leaves the route to `unmatched`).
  */
 export function policyIssues(

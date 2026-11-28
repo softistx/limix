@@ -5,7 +5,11 @@ import {
 	type ServerContext,
 } from '@softistx/alxia-graphql';
 import type { ContextOf, CoreContext, GraxiaPlugin } from '@softistx/graxia';
-import { isPolicySource } from '@softistx/limix';
+import {
+	type CompiledPolicy,
+	isPolicySource,
+	type PolicySource,
+} from '@softistx/limix';
 import {
 	guardSchema,
 	type LimixGraxiaOptions,
@@ -56,6 +60,42 @@ type ProvidesContext<Provided, Required> = Provided extends Required
 			readonly schema: `the schema's resolvers read a context the app does not build: missing ${Exclude<keyof Required, keyof Provided> & string}`;
 		};
 
+/**
+ * A source as the field guard reads it: a held policy with a rung or condition
+ * code outside `auth.errors.` counts as none held (503, as the REST guard
+ * answers `policy-mismatch` for it), checked once per policy. Static policies
+ * are refused at setup instead.
+ */
+function codeChecked(
+	source: PolicySource,
+	onMismatch: ((problems: readonly string[]) => void) | undefined,
+): PolicySource {
+	const verdicts = new WeakMap<CompiledPolicy, boolean>();
+	return Object.create(source, {
+		current: {
+			value() {
+				const held = source.current();
+				if (held === null) return null;
+				let ok = verdicts.get(held);
+				if (ok === undefined) {
+					const problems = refusalCodeProblems(held);
+					ok = problems.length === 0;
+					verdicts.set(held, ok);
+					if (!ok) {
+						if (onMismatch) onMismatch(problems);
+						else {
+							console.error(
+								`limix-alxia: the policy does not fit the app, every request is refused with 503:\n- ${problems.join('\n- ')}`,
+							);
+						}
+					}
+				}
+				return ok ? held : null;
+			},
+		},
+	});
+}
+
 /** What the field guard of limix-graxia takes, read off the guard's options. */
 function graxiaOptions<Ctx extends object>({
 	limix,
@@ -63,8 +103,11 @@ function graxiaOptions<Ctx extends object>({
 	nonNull,
 	statusExtension,
 }: LimixGraphqlExtras<Ctx>): LimixGraxiaOptions<ServerContext<Ctx>> {
+	const watched = outageOf(limix).watch(limix.policy);
 	return {
-		policy: outageOf(limix).watch(limix.policy),
+		policy: isPolicySource(watched)
+			? codeChecked(watched, limix.onMismatch)
+			: watched,
 		claims: limix.claims,
 		...(limix.relations === undefined ? {} : { relations: limix.relations }),
 		// One outage for REST and GraphQL: limix-graxia reports through the state
@@ -107,6 +150,13 @@ export function limixGraphql<
 		...rest
 	} = options;
 	checkOptions('limixGraphql()', limix);
+	const { nonNull, statusExtension } = options;
+	if (nonNull !== undefined && nonNull !== 'refuse' && nonNull !== 'allow') {
+		throw new TypeError(`limixGraphql(): \`nonNull\` is 'refuse' or 'allow'`);
+	}
+	if (statusExtension !== undefined && typeof statusExtension !== 'boolean') {
+		throw new TypeError('limixGraphql(): `statusExtension` is a boolean');
+	}
 	if (!isPolicySource(limix.policy)) {
 		const problems = refusalCodeProblems(limix.policy);
 		if (problems.length > 0) {
