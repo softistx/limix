@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { opensToAll } from '../../evaluation/rule';
-import { isConditionEntry } from './check';
+import { isConditionEntry } from './registry';
 
 describe('isConditionEntry', () => {
 	const throwing = {
