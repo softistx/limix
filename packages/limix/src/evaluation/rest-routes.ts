@@ -118,11 +118,14 @@ export function findRoute(
  * group both with and without. `undefined` for a route that opens (a wildcard,
  * or an optional group holding a parameter), for too many alternatives, and
  * for one that does not parse: such a route is matched by its own spelling
- * only, except an unparsable one, which stands for itself.
+ * only, except an unparsable one, which stands for itself. With `open`, a
+ * route that opens gets stand-ins too (coverage asks): a wildcard stands for
+ * one segment and for two.
  */
 export function standInsOf(
 	route: string,
 	braces = false,
+	open = false,
 ): string[] | undefined {
 	let tokens: PatternToken[];
 	try {
@@ -130,7 +133,7 @@ export function standInsOf(
 	} catch {
 		return [route];
 	}
-	if (opensPattern(tokens)) return undefined;
+	if (!open && opensPattern(tokens)) return undefined;
 	const render = (
 		list: readonly PatternToken[],
 		prefix: string[],
@@ -139,6 +142,13 @@ export function standInsOf(
 		for (const [index, token] of list.entries()) {
 			if (token.type === 'group' && !(braces && isBrace(list, index))) {
 				out = [...out, ...render(token.tokens, out)];
+			} else if (token.type === 'wildcard') {
+				// One or more segments: an earlier rule must take both a single
+				// segment and several to take the whole wildcard.
+				out = out.flatMap((alt) => [
+					alt + SENTINEL,
+					`${alt}${SENTINEL}/${SENTINEL}`,
+				]);
 			} else {
 				const text = token.type === 'text' ? token.value : SENTINEL;
 				out = out.map((alt) => alt + text);
