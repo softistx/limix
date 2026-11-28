@@ -237,16 +237,17 @@ and a route under `unmatched: allow` never run it, so a refusal it would throw
 on public routes too belongs in a middleware before the guard, not in `claims`:
 
 ```ts
-const app = alxia().use(tenancy)
-
-// Runs for every request, public routes included, before the guard.
-app.use(defineMiddleware(async (ctx, next) => {
+// `knownTenant` and `claims` are yours; `tenancy` and `policy` as in the example below.
+const tenantCheck = defineMiddleware(async (ctx, next) => {
+  // Runs for every request, public routes included, before the guard.
   if (!knownTenant(ctx.pathParams['tenant'])) {
-    return ctx.reply(404, { code: 'tenancy.errors.unknown-tenant' })
+    return Response.json({ code: 'tenancy.errors.unknown-tenant' }, { status: 404 })
   }
   return next()
-}))
-app.use(limixGuard({ policy, app, claims }))
+})
+
+const app = alxia().use(tenancy).use(tenantCheck)
+app.use(limixGuard({ policy, app, claims })) // before the routes
 ```
 
 The claims are now read after the request is parsed, so a 413 can come before a
