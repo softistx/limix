@@ -253,7 +253,7 @@ describe('the public shortcut', () => {
 			rest: { '/a': { GET: { roles: [['admin']] } } },
 			graphql: { Query: { a: { roles: [['admin']] } } },
 		},
-		{ c: ({ claims }) => claims.authenticated === true },
+		{ c: ({ claims }) => claims['authenticated'] === true },
 	);
 	const forge = (rule: object) => {
 		const route = compiled.restRoutesByMethod.get('GET')?.[0];
