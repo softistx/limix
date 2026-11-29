@@ -38,9 +38,10 @@ that answers:
 1. `gh api -H 'Accept: application/vnd.github.raw' repos/softistx/limix/contents/packages/<pkg>/CHANGELOG.md`
    (add `?ref=<pkg>@<version>` for the file at a release tag).
 2. `gh release list -R softistx/limix` and `gh release view <tag>`.
-3. The target's `docs/troubleshooting.md`, whose entries on an old message
-   (an "Upgrading from 0.x" among them) are the other half of the notes, and
-   `docs/rules.md` ("Upgrading from 0.x") in `@softistx/limix`.
+3. The target's `docs/troubleshooting.md` entries on an old message (they
+   link the upgrade sections), `limix-codegen` `docs/codegen.md`
+   ("Upgrading from 0.3") and `@softistx/limix` `docs/rules.md`
+   ("Upgrading from 0.6").
 
 Collect every version **after** the installed one up to the target, newest
 first. Say in the report which source each package's notes came from.
