@@ -1,5 +1,11 @@
 # @softistx/limix-alxia
 
+## 0.5.0
+
+### Minor Changes
+
+- [#112](https://github.com/softistx/limix/pull/112) [`6406759`](https://github.com/softistx/limix/commit/6406759dc191460a30b39b43449491b9d217712a) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `createAuthz({ policy, claims, relations, mapRefusal })`, the whole wiring of limix on an alxia app in one call: it returns `guard(app)` for the REST routes and `graphql(app)` for `limixGraphql`, with one wording of refusals for both. Add `claimsOfPrincipal` and `principalClaims`, a mapper from a verified OIDC principal (`{ sub, tenant?, scopes, roles?, clientId? }`) to limix claims, with no dependency on any auth package.
+
 ## 0.4.0
 
 ### Minor Changes
