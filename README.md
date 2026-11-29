@@ -18,5 +18,7 @@ Moving from `@softistx/security`? See the [migration guide](packages/limix/docs/
 
 Want to see it running? [`examples/books`](examples/books/README.md) guards a books and authors API over REST and GraphQL with one code-first policy.
 
+Using limix in an app with Claude Code? The [`limix` plugin](plugins/limix) (skill `use-limix`, agent `limix-upgrade-assistant`) walks the code-first path and the upgrades.
+
 See the [package page](packages/limix/README.md) and its
 [roadmap](packages/limix/docs/roadmap.md).

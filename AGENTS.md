@@ -107,8 +107,11 @@ Declared divergences from janus:
 - No database services in `ci.yml` and the setup action (PostgreSQL, MongoDB,
   Redis cache and build steps, `.github/actions/postgres`), and `affected.ts`
   no longer reports `redis` or `postgres`: limix has no database.
-- No plugin machinery (`plugins/`, `plugin-index.ts`, `plugin-manifests.spec.ts`):
-  limix is not a plugin marketplace.
+- One plugin, no marketplace: `plugins/limix` is the thin app-facing plugin
+  (below); the repository is not a marketplace. Its generator is
+  `scripts/plugin-index.ts` (`bun run plugins:index`, `plugins:check` in
+  `ci.yml`), with `scripts/plugin-index.spec.ts` in place of janus's
+  `plugin-manifests.spec.ts`.
 - No `check:type-counts` step: the type tests (about 106 `@ts-expect-error`
   cases over 19 spec files, `register.spec.ts` the largest) are read in review; the
   count tooling comes back if they grow.
@@ -154,6 +157,18 @@ Declared divergences from janus:
   softistx/janus anchors its `coverage` pattern (softistx/janus#1081).
 - A change to a private package needs no changeset (changesets ignores private
   packages, and `check-changesets` refuses one naming it).
+
+## The plugin for apps
+
+`plugins/limix` serves the applications that use the packages: the skill
+`use-limix` (which package, the code-first path, the traps), its generated
+`references/packages.md` and the agent `limix-upgrade-assistant`. It has no
+`version` and points at the shipped README and `docs/`, never copying them. A
+PR that changes a package's public surface (an export, a peer, an error, a
+trap) updates the skill in the same PR and runs `bun run plugins:index`;
+`packages.md` is generated, never edited by hand, and `bun run plugins:check`
+(and the spec) fail when it is stale. The softistx/plugins catalogue lists it
+through a `git-subdir` source. `claude plugin validate plugins/limix` must pass.
 
 ## Release and CI
 
