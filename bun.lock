@@ -34,7 +34,7 @@
     },
     "packages/limix": {
       "name": "@softistx/limix",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "dependencies": {
         "jose": "^6.2.18",
         "zod": "^4.6.7",
