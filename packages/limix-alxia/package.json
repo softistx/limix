@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/limix-alxia",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"description": "The alxia integration of @softistx/limix: route guard, coverage operations, and the GraphQL endpoint through limix-graxia",
 	"license": "MIT",
 	"type": "module",
