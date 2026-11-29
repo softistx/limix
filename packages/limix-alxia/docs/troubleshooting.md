@@ -6,6 +6,7 @@ your message. `<...>` stands for the part that varies. `limixGuard()` and
 called.
 
 - [Setup](#setup): thrown when you build the guard
+- [createAuthz and the principal mapper](#createauthz-and-the-principal-mapper): thrown by `createAuthz()` and `claimsOfPrincipal()`
 - [Checks](#checks): reported by `checkRoutes` and `checkGuard`, or thrown at start
 - [Refusals](#refusals): an HTTP answer you did not expect
 
@@ -240,6 +241,55 @@ compilePolicy(rules, {
 })
 ```
 
+## createAuthz and the principal mapper
+
+### ``createAuthz(): pass the options`` and the other `createAuthz()` messages
+
+`createAuthz()` runs the guard's option checks when you call it, under its own
+name: the messages are the `<limixGuard() | limixGraphql()>` ones above
+(`pass `policy``, `pass `claims``, `` `mapRefusal` is a function ``, the rules use
+relations) with `createAuthz()` as the prefix. Only the `app` check waits for
+`authz.guard(app)`.
+
+```ts
+const authz = createAuthz({ policy: compilePolicy(definePolicy(document)), claims })
+```
+
+### ``claimsOfPrincipal(): pass the principal``
+
+The reader of `principalClaims`, or your call, gave something that is not an
+object. Return the principal, or `undefined` for an anonymous request.
+
+### ``claimsOfPrincipal(): the principal needs a non-empty `sub` ``
+
+The principal your reader returned has no `sub` (an empty string, or another
+field name). Map it before returning it: `{ sub: token.sub, scopes: [...] }`.
+Return `undefined` from a `principalClaims` reader for an anonymous request;
+never an object without a caller. Inside the guard this error is not a
+refusal: it reaches alxia's error handling and answers 500.
+
+### ``claimsOfPrincipal(): the principal needs `scopes`, a list of strings ``
+
+`scopes` is an array, not the space-separated `scope` string: split it
+(`token.scope.split(' ')`) before giving it. An empty list is fine.
+
+### ``claimsOfPrincipal(): a scope is a non-empty token with no whitespace; pass one entry per scope, not the space-separated string``
+
+An entry of `scopes` is empty or holds a space: the string was put in the list
+as one entry. Split it first: `token.scope.split(' ').filter(Boolean)`.
+
+### ``claimsOfPrincipal(): `roles` is a list of strings when present ``
+
+`roles` is a single string, or a list with something else in it. Give a list of
+strings, or leave `roles` off.
+
+### A GraphQL refusal ignores my `mapRefusal`
+
+`mapRefusal` answered with a `Response`. That is a REST-only answer; a GraphQL
+field takes `{ code, status, detail, params }` and keeps the default wording
+for a `Response`. Return the object form when both transports need the wording.
+See [Refusal wording on GraphQL](authz.md#refusal-wording-on-graphql).
+
 ## Checks
 
 ### ``<METHOD> <pattern>: no route of the app takes this rule, so the routes it was written for are left to `unmatched` ``
@@ -310,6 +360,8 @@ limixGuard({ policy, claims, app, onMismatch: (problems) => logger.error({ probl
 ```
 
 ## Refusals
+
+A refusal your `mapRefusal` words on GraphQL differently from REST: [A GraphQL refusal ignores my `mapRefusal`](#a-graphql-refusal-ignores-my-maprefusal).
 
 ### `503 { "code": "limix.errors.unavailable", "params": { "reason": "no-policy" } }`
 

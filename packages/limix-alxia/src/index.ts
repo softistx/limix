@@ -1,4 +1,11 @@
 export type { Refusal } from '@softistx/limix';
+export {
+	type Authz,
+	type AuthzGraphql,
+	type AuthzGraphqlAnswer,
+	type AuthzOptions,
+	createAuthz,
+} from './authz';
 export { limixGuard } from './guard';
 export { alxiaOperations } from './operations';
 export type {
@@ -8,6 +15,12 @@ export type {
 	RefusalAnswer,
 	RoutesOf,
 } from './options';
+export {
+	claimsOfPrincipal,
+	type Principal,
+	type PrincipalClaimsOptions,
+	principalClaims,
+} from './principal';
 export {
 	checkGuard,
 	checkRoutes,

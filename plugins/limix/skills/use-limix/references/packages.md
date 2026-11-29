@@ -32,6 +32,7 @@ The alxia integration of @softistx/limix: route guard, coverage operations, and 
 - Shipped docs:
   - `node_modules/@softistx/limix-alxia/docs/README.md`: @softistx/limix-alxia — documentation
   - `node_modules/@softistx/limix-alxia/docs/alxia.md`: The alxia guard
+  - `node_modules/@softistx/limix-alxia/docs/authz.md`: `createAuthz`: the whole wiring in one call
   - `node_modules/@softistx/limix-alxia/docs/roadmap.md`: Roadmap
   - `node_modules/@softistx/limix-alxia/docs/troubleshooting.md`: Troubleshooting `@softistx/limix-alxia`
 

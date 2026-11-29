@@ -36,7 +36,7 @@ declarations import without extensions, so `nodenext` is not supported.
 
 | Subpath | What it holds |
 | --- | --- |
-| `@softistx/limix-alxia` | `limixGuard`, `alxiaOperations`, `checkRoutes`, `checkGuard` and their types (`RouteIssue` among them) |
+| `@softistx/limix-alxia` | `createAuthz` (the whole wiring in one call), `claimsOfPrincipal` and `principalClaims` (an OIDC principal to claims), `limixGuard`, `alxiaOperations`, `checkRoutes`, `checkGuard` and their types (`RouteIssue` among them) |
 | `@softistx/limix-alxia/graphql` | `limixGraphql`: alxia-graphql's `graphql()` with the rules in front of every field |
 
 ## Usage
@@ -79,6 +79,46 @@ app.delete('/notes/:id', ({ reply }) => reply(200, { deleted: true }))
 An anonymous `GET /notes/1` answers `401 { "code": "auth.errors.unauthenticated" }`,
 a signed-in non-admin `DELETE` answers `403`. The [alxia guide](docs/alxia.md)
 covers middleware order, tenants, relations, refusals, outages and bodies.
+
+### Wire it in one call: `createAuthz`
+
+```ts
+import { alxia, defineMiddleware } from '@softistx/alxia'
+import { compilePolicy, definePolicy } from '@softistx/limix'
+import { createAuthz, type Principal, principalClaims } from '@softistx/limix-alxia'
+import { limixGraphql } from '@softistx/limix-alxia/graphql'
+import { buildSchema } from 'graphql'
+
+declare function verify(request: Request): Promise<Principal | undefined> // your OIDC check
+const oidc = defineMiddleware(async (ctx, next) =>
+  next({ principal: await verify(ctx.request) }),
+)
+
+const policy = compilePolicy(definePolicy({
+  limix: 1,
+  global: { unmatched: 'deny' },
+  rest: { '/reports': { GET: { permissions: [['reports:read']] } } },
+  graphql: { Query: { reports: { permissions: [['reports:read']] } } },
+}))
+const schema = buildSchema('type Query { reports: [String] }')
+
+const authz = createAuthz({
+  policy,
+  claims: principalClaims(), // reads ctx.principal
+  mapRefusal: (refusal) =>
+    refusal.status === 401 ? { code: 'UNAUTHENTICATED' } : undefined,
+})
+
+const app = alxia().use(oidc)
+app.use(authz.guard(app)) // before the routes
+limixGraphql(app, { schema, ...authz.graphql(app) }) // optional: GraphQL behind the same rules
+```
+
+`claimsOfPrincipal` / `principalClaims` map a plain verified principal to
+claims with no auth package. What `createAuthz` returns, the refusal wording on
+GraphQL and the principal's shape and errors are in the
+[createAuthz guide](docs/authz.md#options), and the [documentation index](docs/README.md)
+lists the other pages.
 
 ### Cover the routes
 
