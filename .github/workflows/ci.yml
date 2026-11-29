@@ -48,6 +48,10 @@ jobs:
       # passes there.
       - name: Changesets name published packages
         run: bun run changeset:private
+      # The plugin's generated package index (plugins/limix) is what the
+      # packages and their docs say now.
+      - name: Plugin index is current
+        run: bun run plugins:check
       # Build FIRST, every package. Every package's `exports` points at
       # `./dist/*`, so on a clean checkout a package that imports a sibling
       # resolves it to nothing and typecheck reports phantom TS2307s.
