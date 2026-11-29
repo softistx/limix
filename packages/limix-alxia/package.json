@@ -58,7 +58,7 @@
 	},
 	"devDependencies": {
 		"@softistx/alxia": "^0.28.0",
-		"@softistx/alxia-graphql": "^0.20.2",
+		"@softistx/alxia-graphql": "^0.21.0",
 		"@softistx/graxia": "^0.20.1",
 		"@softistx/limix": "workspace:^",
 		"@softistx/limix-graxia": "workspace:^",

@@ -20,7 +20,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@softistx/alxia": "^0.28.0",
-        "@softistx/alxia-graphql": "^0.20.2",
+        "@softistx/alxia-graphql": "^0.21.0",
         "@softistx/graxia": "^0.20.1",
         "@softistx/limix": "workspace:^",
         "@softistx/limix-alxia": "workspace:^",
@@ -51,7 +51,7 @@
       "version": "0.5.0",
       "devDependencies": {
         "@softistx/alxia": "^0.28.0",
-        "@softistx/alxia-graphql": "^0.20.2",
+        "@softistx/alxia-graphql": "^0.21.0",
         "@softistx/graxia": "^0.20.1",
         "@softistx/limix": "workspace:^",
         "@softistx/limix-graxia": "workspace:^",
@@ -117,7 +117,7 @@
       "name": "@softistx/limix-janus",
       "version": "0.2.5",
       "devDependencies": {
-        "@softistx/janus": "^0.85.0",
+        "@softistx/janus": "^0.86.0",
         "@softistx/limix": "workspace:^",
         "@types/bun": "^1.4.5",
       },
@@ -220,13 +220,13 @@
 
     "@softistx/alxia": ["@softistx/alxia@0.28.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-mCeH9B14Bvu/H8zOGpEVZjlKs6Lsi1POUKruCD8O0EDo7ADOOy0+B0uZa28oMlbOxpUClqDndfY8KDLHS7/jrQ=="],
 
-    "@softistx/alxia-graphql": ["@softistx/alxia-graphql@0.20.2", "", { "peerDependencies": { "@softistx/alxia": "^0.28.0", "@softistx/graxia": "^0.16.0 || ^0.17.0 || ^0.18.0", "@softistx/graxia-graphiql": "^0.4.0", "graphql": "^17.1.0", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-i2HpHfJnIm6+2l5BY526SmxWIvKr94mxoDixrbkCp4gykzJG4LW3bWDKK96VX4YnL+H343+JRX7mPzBDa5FHTw=="],
+    "@softistx/alxia-graphql": ["@softistx/alxia-graphql@0.21.0", "", { "peerDependencies": { "@softistx/alxia": "^0.28.0", "@softistx/graxia": "^0.18.0 || ^0.19.0 || ^0.20.0", "@softistx/graxia-graphiql": "^0.4.0 || ^0.5.0", "graphql": "^17.1.0", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-5o/z5ELaPPoejsySih9qv0z79O/7CBB4ldhXurnyyO5ebJiy2ZbaHsg41OAMNRcGTQHzyiWrdm2QryatN2/0Lw=="],
 
     "@softistx/graxia": ["@softistx/graxia@0.20.1", "", { "peerDependencies": { "@softistx/telemetry": "^0.5.0", "graphql": "^17.1.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@softistx/telemetry", "typescript"] }, "sha512-KwCgWby4XPY6wIUSsH9GBfKei4O4EcZ/rMWcftXHw+v13vEOh55QLBxoNHUPIBOUPF0x64QWnipvpuyeP2DasA=="],
 
     "@softistx/graxia-graphiql": ["@softistx/graxia-graphiql@0.4.2", "", { "peerDependencies": { "@softistx/graxia": "^0.18.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["typescript"] }, "sha512-rmoQVkb7J6q+miIseX7/8lKYqPHHqqeLo9zxM8y/310mIjn8jXt6GI2Iz9JWylRwJV8GA5o9apU2jGnS5LbzvQ=="],
 
-    "@softistx/janus": ["@softistx/janus@0.85.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-zNHxOY0iUaY2yNk2IDkLB571FcgkPSuvv+LgTuZkknN/QgaeZNRql2sWqCPp+Insv9Ttj6qXKMyR4hE3zWkf7A=="],
+    "@softistx/janus": ["@softistx/janus@0.86.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-H6bvF7vyzxp93d+M58LSYLaqSIsw51rKRN45MiIFf1IebEhsq19mugp5maZwP3ZQy+aJQSWlXloOXoeKO8Avkg=="],
 
     "@softistx/limix": ["@softistx/limix@workspace:packages/limix"],
 
@@ -339,8 +339,6 @@
     "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
-
-    "@softistx/alxia-graphql/@softistx/graxia": ["@softistx/graxia@0.18.0", "", { "peerDependencies": { "@softistx/telemetry": "^0.5.0", "graphql": "^17.1.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@softistx/telemetry", "typescript"] }, "sha512-VZdpmrGWFj4DXvpAXj5JUZidBrlQQNcKLC+6JZmqDjhvmSx+OlVxQchM3o7YwwfaiCel8Pjnu5RKmTU504ZLlw=="],
 
     "@softistx/graxia-graphiql/@softistx/graxia": ["@softistx/graxia@0.18.0", "", { "peerDependencies": { "@softistx/telemetry": "^0.5.0", "graphql": "^17.1.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@softistx/telemetry", "typescript"] }, "sha512-VZdpmrGWFj4DXvpAXj5JUZidBrlQQNcKLC+6JZmqDjhvmSx+OlVxQchM3o7YwwfaiCel8Pjnu5RKmTU504ZLlw=="],
   }
