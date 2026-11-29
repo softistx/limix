@@ -77,8 +77,12 @@ const peers = (manifest: Manifest): string => {
 	const entries = Object.entries(manifest.peerDependencies ?? {});
 	const optional = (name: string) =>
 		manifest.peerDependenciesMeta?.[name]?.optional === true;
+	// A `workspace:` range is published as a caret on the version of the same
+	// release; printing that version would stale the index at every release.
+	const shown = (range: string) =>
+		range.startsWith('workspace:') ? 'same release' : `\`${range}\``;
 	const label = ([name, range]: [string, string]) =>
-		`\`${name}\` \`${range.replace('workspace:', '')}\`${optional(name) ? ' (optional)' : ''}`;
+		`\`${name}\` ${shown(range)}${optional(name) ? ' (optional)' : ''}`;
 	return entries.length > 0 ? entries.map(label).join(', ') : 'none';
 };
 

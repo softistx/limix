@@ -5,7 +5,13 @@
  */
 
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -79,35 +85,39 @@ describe('the package index', () => {
 
 	test('a private package and an `index: false` guide are skipped, a stale file is detected', () => {
 		const root = mkdtempSync(join(tmpdir(), 'plugin-index-'));
-		const pkg = (folder: string, extra: object) => {
-			mkdirSync(join(root, 'packages', folder, 'docs'), { recursive: true });
+		try {
+			const pkg = (folder: string, extra: object) => {
+				mkdirSync(join(root, 'packages', folder, 'docs'), { recursive: true });
+				writeFileSync(
+					join(root, 'packages', folder, 'package.json'),
+					JSON.stringify({
+						name: `@x/${folder}`,
+						description: `the ${folder}`,
+						exports: { '.': './a.js', './package.json': './package.json' },
+						...extra,
+					}),
+				);
+			};
+			pkg('shown', {});
+			pkg('hidden', { private: true });
+			writeFileSync(join(root, 'packages/shown/docs/a.md'), '# A guide\n');
 			writeFileSync(
-				join(root, 'packages', folder, 'package.json'),
-				JSON.stringify({
-					name: `@x/${folder}`,
-					description: `the ${folder}`,
-					exports: { '.': './a.js', './package.json': './package.json' },
-					...extra,
-				}),
+				join(root, 'packages/shown/docs/b.md'),
+				'---\nindex: false\n---\n# Internal\n',
 			);
-		};
-		pkg('shown', {});
-		pkg('hidden', { private: true });
-		writeFileSync(join(root, 'packages/shown/docs/a.md'), '# A guide\n');
-		writeFileSync(
-			join(root, 'packages/shown/docs/b.md'),
-			'---\nindex: false\n---\n# Internal\n',
-		);
-		expect(packageFolders(root)).toEqual(['shown']);
-		const index = buildIndex(root);
-		expect(index).toContain('`node_modules/@x/shown/docs/a.md`: A guide');
-		expect(index).not.toContain('b.md');
-		expect(isIndexed(join(root, 'packages/shown/docs/b.md'))).toBe(false);
-		expect(isIndexCurrent(root)).toBe(false);
-		mkdirSync(join(root, 'plugins/limix/skills/use-limix/references'), {
-			recursive: true,
-		});
-		writeFileSync(join(root, INDEX_PATH), index);
-		expect(isIndexCurrent(root)).toBe(true);
+			expect(packageFolders(root)).toEqual(['shown']);
+			const index = buildIndex(root);
+			expect(index).toContain('`node_modules/@x/shown/docs/a.md`: A guide');
+			expect(index).not.toContain('b.md');
+			expect(isIndexed(join(root, 'packages/shown/docs/b.md'))).toBe(false);
+			expect(isIndexCurrent(root)).toBe(false);
+			mkdirSync(join(root, 'plugins/limix/skills/use-limix/references'), {
+				recursive: true,
+			});
+			writeFileSync(join(root, INDEX_PATH), index);
+			expect(isIndexCurrent(root)).toBe(true);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 });

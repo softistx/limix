@@ -139,8 +139,9 @@ export const policy = compilePolicy(rules, { conditions })
   `conditions` object: the first only reads its keys to type `when`, the
   second runs it.
 - Claims are `{ authenticated, subject?: { type, id }, roles?, permissions?,
-  scope? }` (`docs/evaluation.md`). `permissions` terms read the space
-  separated `scope` (and `permissions` when present). Relations need
+  scope? }` (`docs/evaluation.md`). A permission must be in the space-separated
+  `scope`, and also in `permissions` when that list is present; without
+  `scope` none holds. Relations need
   `claims.subject`.
 - Flat keys (`'GET /books'`, `'Query.me'`, `'Note.*'`) exist in `definePolicy`
   only; a rules file is nested.
@@ -174,10 +175,11 @@ limixGraphql(app, { schema, limix })   // from '@softistx/limix-alxia/graphql': 
 GraphQL on graxia (`docs/graphql.md` of limix-graxia):
 
 ```ts
+const options: LimixGraxiaOptions<{ request: Request }> = { policy, claims: yourClaims }
 const graxia = createGraxia({
   schema: guardSchema(schema, options),   // never the original schema
   plugins: [limixGraxia(options)],
-  context: ({ request }) => ({ request }),
+  context: ({ request }: { request: Request }) => ({ request }),  // annotate ctx, or plugins see {}
 })
 ```
 

@@ -27,7 +27,7 @@ A policy engine for REST and GraphQL: rules, relations through a port, coverage,
 The alxia integration of @softistx/limix: route guard, coverage operations, and the GraphQL endpoint through limix-graxia
 
 - Entry points: `@softistx/limix-alxia`, `@softistx/limix-alxia/graphql`
-- Peers: `@softistx/alxia` `>=0.28.0 <1.0.0`, `@softistx/alxia-graphql` `>=0.20.2 <1.0.0` (optional), `@softistx/graxia` `>=0.18.0 <1.0.0` (optional), `@softistx/limix` `^`, `@softistx/limix-graxia` `^` (optional), `graphql` `^17.1.0` (optional), `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/alxia` `>=0.28.0 <1.0.0`, `@softistx/alxia-graphql` `>=0.20.2 <1.0.0` (optional), `@softistx/graxia` `>=0.18.0 <1.0.0` (optional), `@softistx/limix` same release, `@softistx/limix-graxia` same release (optional), `graphql` `^17.1.0` (optional), `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/limix-alxia/README.md` (sections Usage and Traps)
 - Shipped docs:
   - `node_modules/@softistx/limix-alxia/docs/README.md`: @softistx/limix-alxia — documentation
@@ -40,7 +40,7 @@ The alxia integration of @softistx/limix: route guard, coverage operations, and 
 Types for a code-first @softistx/limix policy from the API's operations (GraphQL SDL, OpenAPI), a starter policy.ts: CLI and graphql-codegen plugin
 
 - Entry points: `@softistx/limix-codegen`, `@softistx/limix-codegen/graphql-codegen`, `limix-codegen` (bin)
-- Peers: `@softistx/limix` `^`, `@softistx/limix-graxia` `^` (optional), `graphql` `^17.1.0` (optional), `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/limix` same release, `@softistx/limix-graxia` same release (optional), `graphql` `^17.1.0` (optional), `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/limix-codegen/README.md` (sections Usage and Traps)
 - Shipped docs:
   - `node_modules/@softistx/limix-codegen/docs/README.md`: @softistx/limix-codegen — documentation
@@ -54,7 +54,7 @@ Types for a code-first @softistx/limix policy from the API's operations (GraphQL
 The graxia and graphql-js integration of @softistx/limix: field guard, plugin, coverage, @needs checks
 
 - Entry points: `@softistx/limix-graxia`, `@softistx/limix-graxia/operations`
-- Peers: `@softistx/graxia` `>=0.18.0 <1.0.0`, `@softistx/limix` `^`, `graphql` `^17.1.0`, `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/graxia` `>=0.18.0 <1.0.0`, `@softistx/limix` same release, `graphql` `^17.1.0`, `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/limix-graxia/README.md` (sections Usage and Traps)
 - Shipped docs:
   - `node_modules/@softistx/limix-graxia/docs/README.md`: @softistx/limix-graxia — documentation
@@ -68,7 +68,7 @@ The graxia and graphql-js integration of @softistx/limix: field guard, plugin, c
 The RelationChecker adapter of @softistx/limix over janus permissions
 
 - Entry points: `@softistx/limix-janus`
-- Peers: `@softistx/janus` `>=0.84.0 <1.0.0`, `@softistx/limix` `^`, `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/janus` `>=0.84.0 <1.0.0`, `@softistx/limix` same release, `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/limix-janus/README.md` (sections Usage and Traps)
 - Shipped docs:
   - `node_modules/@softistx/limix-janus/docs/README.md`: @softistx/limix-janus — documentation
@@ -81,7 +81,7 @@ The RelationChecker adapter of @softistx/limix over janus permissions
 The emitter of @softistx/limix remote rules: signs a rules file as a JWS, serves it and its JWKS (API and CLI)
 
 - Entry points: `@softistx/limix-publish`, `limix-publish` (bin)
-- Peers: `@softistx/limix` `^`, `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/limix` same release, `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/limix-publish/README.md` (sections Usage and Traps)
 - Shipped docs:
   - `node_modules/@softistx/limix-publish/docs/README.md`: @softistx/limix-publish — documentation
