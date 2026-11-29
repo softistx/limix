@@ -6,6 +6,7 @@ your message. `<...>` stands for the part that varies. `limixGuard()` and
 called.
 
 - [Setup](#setup): thrown when you build the guard
+- [createAuthz and the principal mapper](#createauthz-and-the-principal-mapper): thrown by `createAuthz()` and `claimsOfPrincipal()`
 - [Checks](#checks): reported by `checkRoutes` and `checkGuard`, or thrown at start
 - [Refusals](#refusals): an HTTP answer you did not expect
 
@@ -239,6 +240,37 @@ compilePolicy(rules, {
   },
 })
 ```
+
+## createAuthz and the principal mapper
+
+### `createAuthz(): pass the options` / ``pass `rules`, a compiled policy or a policy source`` / ``pass `claims`, a function of the context returning the caller's claims``
+
+You called `createAuthz()` with nothing, or without `rules` or `claims`.
+
+```ts
+const authz = createAuthz({ rules: compilePolicy(definePolicy(document)), claims })
+```
+
+The remaining checks (`app`, relations, the policy fitting the routes) run when
+you call `authz.guard(app)`, and are the `limixGuard()` ones above.
+
+### `claimsOfPrincipal(): the principal needs a non-empty `sub``
+
+The principal your reader returned has no `sub` (an empty string, or another
+field name). Map it before returning it: `{ sub: token.sub, scopes: [...] }`.
+Return `undefined` from a `principalClaims` reader for an anonymous request;
+never an object without a caller.
+
+### `claimsOfPrincipal(): the principal needs `scopes`, a list of strings`
+
+`scopes` is an array, not the space-separated `scope` string: split it
+(`token.scope.split(' ')`) before giving it. An empty list is fine.
+
+### A GraphQL refusal ignores my `mapRefusal`
+
+`mapRefusal` answered with a `Response`. That is a REST-only answer; a GraphQL
+field takes `{ code, status, detail, params }` and keeps the default wording
+for a `Response`. Return the object form when both transports need the wording.
 
 ## Checks
 

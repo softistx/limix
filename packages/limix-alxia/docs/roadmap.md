@@ -24,6 +24,10 @@ Nothing yet.
 
 ## Shipped
 
+- **Unreleased** — `createAuthz`, the rules, claims, relations and refusal
+  wording given once for the REST guard and the GraphQL endpoint, and
+  `claimsOfPrincipal` / `principalClaims`, an OIDC principal to claims mapper
+  with no auth dependency.
 - **0.4.0** — a guide for conditionally mounted routes, claims read only when a
   rule needs the caller, a `when` condition's refusal code checked at setup (on
   GraphQL sources too), and `limixGraphql` forwarding `mapRefusal`'s context and

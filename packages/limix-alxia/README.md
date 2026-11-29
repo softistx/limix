@@ -36,7 +36,7 @@ declarations import without extensions, so `nodenext` is not supported.
 
 | Subpath | What it holds |
 | --- | --- |
-| `@softistx/limix-alxia` | `limixGuard`, `alxiaOperations`, `checkRoutes`, `checkGuard` and their types (`RouteIssue` among them) |
+| `@softistx/limix-alxia` | `createAuthz` (the whole wiring in one call), `claimsOfPrincipal` and `principalClaims` (an OIDC principal to claims), `limixGuard`, `alxiaOperations`, `checkRoutes`, `checkGuard` and their types (`RouteIssue` among them) |
 | `@softistx/limix-alxia/graphql` | `limixGraphql`: alxia-graphql's `graphql()` with the rules in front of every field |
 
 ## Usage
@@ -79,6 +79,51 @@ app.delete('/notes/:id', ({ reply }) => reply(200, { deleted: true }))
 An anonymous `GET /notes/1` answers `401 { "code": "auth.errors.unauthenticated" }`,
 a signed-in non-admin `DELETE` answers `403`. The [alxia guide](docs/alxia.md)
 covers middleware order, tenants, relations, refusals, outages and bodies.
+
+### Wire it in one call: `createAuthz`
+
+```ts
+import { alxia } from '@softistx/alxia'
+import { compilePolicy, definePolicy } from '@softistx/limix'
+import { createAuthz, type Principal, principalClaims } from '@softistx/limix-alxia'
+import { limixGraphql } from '@softistx/limix-alxia/graphql'
+
+const rules = compilePolicy(definePolicy({
+  limix: 1,
+  global: { unmatched: 'deny' },
+  rest: { '/reports': { GET: { permissions: [['reports:read']] } } },
+  graphql: { Query: { reports: { permissions: [['reports:read']] } } },
+}))
+
+const principals = new WeakMap<Request, Principal>()
+
+const authz = createAuthz({
+  rules,
+  // `principals` holds what your OIDC resource-server middleware verified.
+  claims: principalClaims((ctx: { request: Request }) => principals.get(ctx.request)),
+  mapRefusal: (refusal) =>
+    refusal.status === 401 ? { code: 'UNAUTHENTICATED' } : undefined,
+})
+
+const app = alxia()
+app.use(authz.guard(app)) // before the routes
+limixGraphql(app, { schema, ...authz.mount(app) }) // optional: GraphQL behind the same rules
+```
+
+`createAuthz({ rules, claims, relations?, mapRefusal?, onUnavailable?, onMismatch? })`
+returns `{ options(app), guard(app), mount(app) }`: `guard` is `limixGuard`
+with the options filled in, `mount` the extras `limixGraphql` takes (`limix` and
+a GraphQL `mapRefusal` that rewords the same way: a refusal's `detail` becomes
+the error's `message`; a `Response` answer is REST-only and GraphQL keeps its
+default wording). `options(app)` is the shared `LimixAlxiaOptions` object when
+you want it yourself.
+
+`claimsOfPrincipal(principal, { subjectType? })` turns a plain
+`{ sub, tenant?, scopes, roles?, clientId? }` into claims (`subject`,
+`scope`, `roles`, and `tenant` and `clientId` for `when` conditions), and
+`principalClaims(read)` is the `claims` function over a reader of the principal
+(`undefined` or `null` is anonymous). Neither imports an auth package. See the
+[createAuthz guide](https://github.com/softistx/limix/blob/develop/packages/limix-alxia/docs/authz.md).
 
 ### Cover the routes
 

@@ -45,7 +45,7 @@ npm token that can read the `@softistx` scope. Every package needs
 | Need | Package | Open first |
 | --- | --- | --- |
 | Rules (`definePolicy`, `compilePolicy`), evaluation, relations port, `coverage`, `explain`, remote client | `@softistx/limix` | `docs/rules.md`, `docs/evaluation.md`, `docs/coverage.md` |
-| Guard REST routes of an alxia app, and `limixGraphql` (GraphQL endpoint behind the same rules) | `@softistx/limix-alxia` | `docs/alxia.md` |
+| Guard REST routes of an alxia app, and `limixGraphql` (GraphQL endpoint behind the same rules); `createAuthz` wires both in one call, with `principalClaims` for an OIDC principal | `@softistx/limix-alxia` | `docs/authz.md`, `docs/alxia.md` |
 | Guard the fields of a graxia / graphql-js schema (`guardSchema`, `limixGraxia`), `@needs` checks | `@softistx/limix-graxia` | `docs/graphql.md`, `docs/needs.md` |
 | Relations answered by janus permissions (`janusRelations`, `checkModel`) | `@softistx/limix-janus` | `docs/janus.md` |
 | Types for a code-first policy from the API's operations, a starter `policy.ts`, `--check` | `@softistx/limix-codegen` (dev dependency) | `docs/writing-rules.md`, `docs/codegen.md` |
@@ -164,7 +164,18 @@ export const policy = compilePolicy(rules, { conditions })
 
 ### 2.4 Wire the guard
 
-REST on alxia (`docs/alxia.md`):
+REST on alxia, the short way (`docs/authz.md`): `createAuthz` takes the rules,
+the claims, the relations and the refusal wording once;
+`claims: principalClaims((ctx) => ctx.principal)` maps a verified OIDC principal
+`{ sub, tenant?, scopes, roles?, clientId? }`.
+
+```ts
+const authz = createAuthz({ rules: policy, claims: principalClaims(readPrincipal), relations, mapRefusal })
+app.use(authz.guard(app))                              // before every route
+limixGraphql(app, { schema, ...authz.mount(app) })     // optional, from '@softistx/limix-alxia/graphql'
+```
+
+The same by hand (`docs/alxia.md`):
 
 ```ts
 const limix: LimixAlxiaOptions<{ request: Request }> = { policy, claims: yourClaims, app }
