@@ -164,16 +164,7 @@ export const policy = compilePolicy(rules, { conditions })
 
 ### 2.4 Wire the guard
 
-REST on alxia, the short way (`docs/authz.md`): `createAuthz` takes the rules,
-the claims, the relations and the refusal wording once;
-`claims: principalClaims((ctx) => ctx.principal)` maps a verified OIDC principal
-`{ sub, tenant?, scopes, roles?, clientId? }`.
-
-```ts
-const authz = createAuthz({ rules: policy, claims: principalClaims(readPrincipal), relations, mapRefusal })
-app.use(authz.guard(app))                              // before every route
-limixGraphql(app, { schema, ...authz.mount(app) })     // optional, from '@softistx/limix-alxia/graphql'
-```
+REST on alxia: `createAuthz` is the short way, see `docs/authz.md` of limix-alxia.
 
 The same by hand (`docs/alxia.md`):
 

@@ -1,7 +1,8 @@
 export type { Refusal } from '@softistx/limix';
 export {
 	type Authz,
-	type AuthzMount,
+	type AuthzGraphql,
+	type AuthzGraphqlAnswer,
 	type AuthzOptions,
 	createAuthz,
 } from './authz';

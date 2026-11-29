@@ -43,9 +43,14 @@ export function claimsOfPrincipal(
 			'claimsOfPrincipal(): the principal needs a non-empty `sub`',
 		);
 	}
-	if (!Array.isArray(scopes) || scopes.some((s) => typeof s !== 'string')) {
+	if (!isStrings(scopes)) {
 		throw new TypeError(
 			'claimsOfPrincipal(): the principal needs `scopes`, a list of strings',
+		);
+	}
+	if (scopes.some((scope) => scope === '' || /\s/.test(scope))) {
+		throw new TypeError(
+			'claimsOfPrincipal(): a scope is a non-empty token with no whitespace; pass one entry per scope, not the space-separated string',
 		);
 	}
 	if (roles !== undefined && !isStrings(roles)) {
@@ -70,16 +75,32 @@ function isStrings(value: unknown): value is readonly string[] {
 /**
  * A `claims` function for the guard from a reader of the principal: a request
  * the reader answers with `undefined` or `null` (no verified caller) is
- * `{ authenticated: false }`, any other gets `claimsOfPrincipal`.
+ * `{ authenticated: false }`, any other gets `claimsOfPrincipal`. Without a
+ * reader, the principal is `ctx.principal` (what a resource-server middleware
+ * adds to the context).
  */
+export function principalClaims(
+	read?: undefined,
+	options?: PrincipalClaimsOptions,
+): (ctx: { principal?: Principal | null | undefined }) => Promise<Claims>;
 export function principalClaims<Ctx extends object>(
 	read: (
 		ctx: Ctx,
 	) => Principal | null | undefined | Promise<Principal | null | undefined>,
+	options?: PrincipalClaimsOptions,
+): (ctx: Ctx) => Promise<Claims>;
+export function principalClaims(
+	read?: (ctx: never) => unknown,
 	options: PrincipalClaimsOptions = {},
-): (ctx: Ctx) => Promise<Claims> {
+): (ctx: never) => Promise<Claims> {
+	const reader =
+		read ??
+		((ctx: { principal?: Principal | null | undefined }) => ctx.principal);
 	return async (ctx) => {
-		const principal = await read(ctx);
+		const principal = (await reader(ctx as never)) as
+			| Principal
+			| null
+			| undefined;
 		return principal === undefined || principal === null
 			? { authenticated: false }
 			: claimsOfPrincipal(principal, options);

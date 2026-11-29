@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import pkg from '../package.json';
 import type {
 	Authz,
-	AuthzMount,
+	AuthzGraphql,
+	AuthzGraphqlAnswer,
 	AuthzOptions,
 	ErrorStatus,
 	LimixAlxiaOptions,
@@ -31,8 +32,9 @@ test('exports the guard, the operations and the route checks, and no GraphQL', (
 
 // A removed or renamed type fails `bun check`, which also covers the specs.
 export type _Types = [
+	AuthzGraphqlAnswer,
 	Authz,
-	AuthzMount,
+	AuthzGraphql,
 	AuthzOptions,
 	Principal,
 	PrincipalClaimsOptions,

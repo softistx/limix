@@ -206,6 +206,7 @@ Deliberate duplication:
 | `cli/run.ts`, `cli/io.ts` of `limix-codegen` | `packages/limix-publish/src/cli/{run,io}.ts` | The same shape (`run(argv, io)` returning an exit code, a fake-able `Io`, `UsageError`), but each package owns its commands and its error classes. Extract a shared CLI helper into `@softistx/limix` when a third CLI needs it. |
 | `METHODS` of `limix-codegen/src/order.ts` | `zMethods` in `packages/limix/src/rules/rest.ts` | The order a generated union and a starter file list methods in; core exports no list of its own. Export it from core when a second package needs it. |
 | `close-released-issues.ts`, `-lib.ts`, `-git.ts` and their spec | `scripts/close-released-issues*.ts` | Byte copies of softistx/plugins `plugins/nxgt-base/scripts/issues/release/`: re-copy, never edit. The 1,165-line spec is not split for that reason. |
+| `AuthzGraphqlAnswer` of `limix-alxia/src/authz.ts` | `RefusalAnswer` of `packages/limix-graxia/src/options.ts` | The main entry of limix-alxia must not import the optional limix-graxia peer, so the answer type is written out; `src/graphql/authz.types.spec.ts` fails `bun check` when the two drift. |
 | The conditional-routes fence of `docs/alxia.md` | `packages/limix-alxia/examples/conditional-routes.ts` | A byte copy of the example (marker `checked: conditional-routes.ts`) that `conditional-routes.spec.ts` holds: edit the file, then paste it. |
 
 Imports carry no extension; consumers resolve as a bundler does

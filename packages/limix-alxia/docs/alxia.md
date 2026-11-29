@@ -221,6 +221,8 @@ they are judged by rules never checked against them. The guard answers 503
 
 ## Claims and tenants
 
+Shorter: `createAuthz` and `principalClaims` wire an OIDC principal in a few lines, see [authz.md](authz.md).
+
 `claims(ctx)` is the only way who-is-calling and which-tenant reach the rules.
 There is no `tenant` option: one guard holds one rule set per service, and a
 tenant's scope is read from the context a tenancy layer filled in. The `when`
@@ -658,6 +660,8 @@ There is no way to tolerate a rule for a route that is not mounted: build the
 rules from the same flags as the routes.
 
 ## GraphQL
+
+Shorter: `createAuthz(...).graphql(app)` gives `limixGraphql` its options, see [authz.md](authz.md).
 
 `limixGraphql` is alxia-graphql's `graphql(app, options)` with the rules in
 front of every field: the schema goes through limix-graxia's `guardSchema`

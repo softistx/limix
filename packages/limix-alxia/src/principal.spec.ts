@@ -46,6 +46,12 @@ describe('claimsOfPrincipal', () => {
 		expect(() =>
 			claimsOfPrincipal({ sub: 'u', scopes: 'read' as never }),
 		).toThrow(/`scopes`/);
+		expect(() => claimsOfPrincipal({ sub: 'u', scopes: ['a b'] })).toThrow(
+			/no whitespace/,
+		);
+		expect(() => claimsOfPrincipal({ sub: 'u', scopes: [''] })).toThrow(
+			/non-empty/,
+		);
 		expect(() =>
 			claimsOfPrincipal({ sub: 'u', scopes: [], roles: 'admin' as never }),
 		).toThrow(/`roles`/);
