@@ -74,4 +74,16 @@ describe('principalClaims', () => {
 			scope: 'read',
 		});
 	});
+
+	test('the default reader types the context: a ctx without `principal`, or with a string one, is refused', () => {
+		const claims = principalClaims();
+		// Type-level only: never called.
+		const _typeOnly = () => {
+			// @ts-expect-error a context with no `principal` key
+			void claims({ who: 'u1' });
+			// @ts-expect-error `principal` must be a Principal
+			void claims({ principal: 'u1' });
+		};
+		expect(typeof _typeOnly).toBe('function');
+	});
 });

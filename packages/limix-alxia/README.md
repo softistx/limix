@@ -114,11 +114,10 @@ app.use(authz.guard(app)) // before the routes
 limixGraphql(app, { schema, ...authz.graphql(app) }) // optional: GraphQL behind the same rules
 ```
 
-`createAuthz` returns `{ options(app), guard(app), graphql(app) }`, and
 `claimsOfPrincipal` / `principalClaims` map a plain verified principal to
-claims with no auth package. Everything else (options, refusal wording on
-GraphQL, the principal's shape and errors) is in the
-[createAuthz guide](docs/authz.md), and the [documentation index](docs/README.md)
+claims with no auth package. What `createAuthz` returns, the refusal wording on
+GraphQL and the principal's shape and errors are in the
+[createAuthz guide](docs/authz.md#options), and the [documentation index](docs/README.md)
 lists the other pages.
 
 ### Cover the routes

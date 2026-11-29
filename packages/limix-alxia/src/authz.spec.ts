@@ -17,7 +17,7 @@ import { principalClaims } from './principal';
 
 describe('createAuthz', () => {
 	test('allows and denies by the rules', async () => {
-		const authz = createAuthz({ policy: policy, claims: whoOf });
+		const authz = createAuthz({ policy, claims: whoOf });
 		const app = alxia();
 		app.use(authz.guard(app));
 		routesOn(app);
@@ -28,7 +28,7 @@ describe('createAuthz', () => {
 
 	test('mapRefusal rewords a REST refusal', async () => {
 		const authz = createAuthz({
-			policy: policy,
+			policy,
 			claims: whoOf,
 			mapRefusal: (refusal) =>
 				refusal.status === 401 ? { code: 'UNAUTHENTICATED' } : undefined,
