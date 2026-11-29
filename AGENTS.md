@@ -181,7 +181,8 @@ through a `git-subdir` source. `claude plugin validate plugins/limix` must pass.
   with the secret `NPM_TOKEN` (no `environment:`). It starts on a tag `v*` or
   `<pkg>@<x.y.z>`, a release or a manual dispatch, and the commit must be an
   ancestor of `develop` (the develop-ancestor check). `release.yml` only opens
-  the Version PR. Recipe: merge it, then from an up-to-date `develop` run
+  the Version PR. A Version PR made locally runs `bun run changeset:version`
+  (it resyncs `bun.lock`), never a bare `changeset version`. Recipe: merge it, then from an up-to-date `develop` run
   `bun --bun x changeset tag && git push --follow-tags` (`--bun`: the
   Changesets CLI needs a newer Node than the machine's). The tag push starts
   `publish.yml`; run `gh workflow run publish.yml --ref develop` only when more
