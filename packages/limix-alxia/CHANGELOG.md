@@ -1,5 +1,14 @@
 # @softistx/limix-alxia
 
+## 0.5.1
+
+### Patch Changes
+
+- [#116](https://github.com/softistx/limix/pull/116) [`d4f29c0`](https://github.com/softistx/limix/commit/d4f29c0301f4b92a132b5dbde1d01527189f0278) Thanks [@SteveGT96](https://github.com/SteveGT96)! - publish publicly on npmjs
+- Updated dependencies [[`d4f29c0`](https://github.com/softistx/limix/commit/d4f29c0301f4b92a132b5dbde1d01527189f0278)]:
+  - @softistx/limix@0.9.2
+  - @softistx/limix-graxia@0.4.1
+
 ## 0.5.0
 
 ### Minor Changes
