@@ -6,8 +6,7 @@ permissions (`can`).
 
 ## Install
 
-The package is published with restricted access: installing it needs an npm
-token that can read the `@softistx` scope.
+The package is published publicly on npmjs: installing it needs no token.
 
 ```sh
 bun add @softistx/limix-janus @softistx/limix @softistx/janus

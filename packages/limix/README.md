@@ -9,8 +9,7 @@ Moving from `@softistx/security`? See the [migration guide](docs/migrating-from-
 
 ## Install
 
-The package is published with restricted access: installing it needs an npm
-token that can read the `@softistx` scope.
+The package is published publicly on npmjs: installing it needs no token.
 
 ```sh
 bun add @softistx/limix

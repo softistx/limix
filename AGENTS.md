@@ -31,7 +31,7 @@ fixes only on 5.x) until nothing imports it, then `npm deprecate`d.
   `shared-graphql` off `@softistx/security`, and a type-safe rules editor built
   on `@softistx/material`.
 - The repository is public, the npm packages are published with
-  `access: "restricted"` (owner, 2026-11-26); versions stay 0.x until the pilot runs on
+  `access: "public"` (owner, 2026-11-26); versions stay 0.x until the pilot runs on
   them.
 - `path-to-regexp` is not a dependency anywhere. The matcher port's reference is
   `packages/limix/src/rules/compile/matcher.differential.fixtures.json`, what
@@ -192,7 +192,7 @@ through a `git-subdir` source. `claude plugin validate plugins/limix` must pass.
   re-run resumes, and never builds: run `bun run build` first. A package marked
   `"private": true` never publishes.
 - **`verify:artifacts`** packs each package and loads the tarball. It refuses a
-  package whose `publishConfig` is not `{ registry: npmjs, access: "restricted" }`, a build exiting 0 whose artifact does
+  package whose `publishConfig` is not `{ registry: npmjs, access: "public" }`, a build exiting 0 whose artifact does
   not load, declarations that no longer compile, an import not declared as a
   dependency or peer, a runtime dependency that only types need, and duplicate
   classes (the highest packaging risk: two copies of a class break `instanceof`).

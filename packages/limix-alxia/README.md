@@ -8,8 +8,7 @@ reads, and a GraphQL endpoint whose fields answer to the same rules.
 
 ## Install
 
-The package is published with restricted access: installing it needs an npm
-token that can read the `@softistx` scope.
+The package is published publicly on npmjs: installing it needs no token.
 
 ```sh
 bun add @softistx/limix-alxia @softistx/limix @softistx/alxia

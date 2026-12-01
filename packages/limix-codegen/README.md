@@ -9,8 +9,7 @@ reads a policy (a YAML or JSON rules file included). It also writes a starter
 
 ## Install
 
-The package is published with restricted access: installing it needs an npm
-token that can read the `@softistx` scope.
+The package is published publicly on npmjs: installing it needs no token.
 
 ```sh
 bun add -d @softistx/limix-codegen @softistx/limix

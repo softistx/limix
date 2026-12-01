@@ -77,7 +77,7 @@ describe('accessProblems', () => {
 				name: '@softistx/janus',
 				publishConfig: {
 					registry: 'https://registry.npmjs.org/',
-					access: 'restricted',
+					access: 'public',
 				},
 			}),
 		).toEqual([]);
@@ -89,7 +89,7 @@ describe('accessProblems', () => {
 				name: '@softistx/janus',
 				publishConfig: {
 					registry: 'https://registry.example.test/',
-					access: 'restricted',
+					access: 'public',
 				},
 			}),
 		).toHaveLength(1);
