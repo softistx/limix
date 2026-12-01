@@ -42,14 +42,8 @@ bun add @softistx/limix-alxia @softistx/alxia @softistx/alxia-graphql
 bun add @softistx/limix-janus @softistx/janus
 ```
 
-Install only the lines you use. `@softistx/security` was public on npmjs; limix is
-published with restricted access, so installing it needs a token that can read the
-`@softistx` scope. Tell Bun to send it, in `bunfig.toml`:
-
-```toml
-[install.scopes]
-"@softistx" = { url = "https://registry.npmjs.org", token = "$NPM_SOFTISTX_READ_TOKEN" }
-```
+Install only the lines you use. `@softistx/security` was public on npmjs, and limix
+is published publicly on npmjs too, so installing it needs no token.
 
 Raise these first. The peers are ranges, and an install that cannot satisfy them
 fails or warns before any code of yours changes:

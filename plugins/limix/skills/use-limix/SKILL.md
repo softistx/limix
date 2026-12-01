@@ -36,8 +36,7 @@ coverage spec) is
 [`examples/books`](https://github.com/softistx/limix/tree/develop/examples/books)
 in the repository: it is not in the tarball.
 
-The packages are published with restricted access: installing them needs an
-npm token that can read the `@softistx` scope. Every package needs
+The packages are published publicly on npmjs: installing them needs no token. Every package needs
 `typescript` 6 or 7 and `"moduleResolution": "bundler"`.
 
 ## 1. Choose the package by need

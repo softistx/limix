@@ -3,7 +3,7 @@
 A policy engine for REST and GraphQL: rules in YAML/JSON or a typed builder,
 relations through a port (janus first), coverage, and signed remote rules.
 
-0.x on npm (restricted access); versions stay 0.x until a pilot runs on them.
+0.x on npm (public access); versions stay 0.x until a pilot runs on them.
 
 Moving from `@softistx/security`? See the [migration guide](packages/limix/docs/migrating-from-security.md).
 
