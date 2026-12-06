@@ -1,5 +1,11 @@
 # @softistx/limix
 
+## 0.9.3
+
+### Patch Changes
+
+- [#118](https://github.com/softistx/limix/pull/118) [`6ef4786`](https://github.com/softistx/limix/commit/6ef4786129a8790eb4894bc7513a0a52eebc3bcc) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Depend on `jose` `^6.3.0` (was `^6.2.18`).
+
 ## 0.9.2
 
 ### Patch Changes
