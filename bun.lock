@@ -34,7 +34,7 @@
     },
     "packages/limix": {
       "name": "@softistx/limix",
-      "version": "0.9.2",
+      "version": "0.9.3",
       "dependencies": {
         "jose": "^6.3.0",
         "zod": "^4.6.7",
@@ -129,7 +129,7 @@
     },
     "packages/limix-publish": {
       "name": "@softistx/limix-publish",
-      "version": "0.2.5",
+      "version": "0.2.6",
       "bin": {
         "limix-publish": "./dist/cli/main.js",
       },
