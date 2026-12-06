@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/limix",
-	"version": "0.9.2",
+	"version": "0.9.3",
 	"description": "A policy engine for REST and GraphQL: rules, relations through a port, coverage, signed remote rules",
 	"license": "MIT",
 	"type": "module",
