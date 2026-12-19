@@ -12,7 +12,7 @@
 		"typecheck": "bun check"
 	},
 	"dependencies": {
-		"@softistx/alxia": "^0.29.1",
+		"@softistx/alxia": "^0.29.2",
 		"@softistx/alxia-graphql": "^0.21.2",
 		"@softistx/graxia": "^0.20.2",
 		"@softistx/limix": "workspace:^",
@@ -22,6 +22,6 @@
 	},
 	"devDependencies": {
 		"@softistx/limix-codegen": "workspace:^",
-		"@types/bun": "^1.4.5"
+		"@types/bun": "^1.5.0"
 	}
 }
