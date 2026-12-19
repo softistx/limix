@@ -23,8 +23,7 @@ export type Condition = (
  * (under `auth.errors.` for an alxia host to read it).
  */
 export type ConditionEntry =
-	| Condition
-	| { readonly check: Condition; readonly code?: string };
+	Condition | { readonly check: Condition; readonly code?: string };
 
 /** A registered condition once compiled: what a `when` name resolves to. Integration-only. */
 export interface CompiledCondition {

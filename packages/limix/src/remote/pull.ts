@@ -3,8 +3,7 @@ import { messageOf, within } from './deadline';
 import { RemotePolicyError } from './errors';
 
 export type Pulled =
-	| { notModified: true }
-	| { notModified: false; jws: string; etag?: string };
+	{ notModified: true } | { notModified: false; jws: string; etag?: string };
 
 export interface PullOptions {
 	url: string;
