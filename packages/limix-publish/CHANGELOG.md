@@ -1,5 +1,13 @@
 # @softistx/limix-publish
 
+## 0.2.7
+
+### Patch Changes
+
+- [#120](https://github.com/softistx/limix/pull/120) [`fedce90`](https://github.com/softistx/limix/commit/fedce90dd813f5e03b77fcc02850ae9290d18a35) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Bump the `jose` dependency range to `^6.3.1`.
+- Updated dependencies [[`fedce90`](https://github.com/softistx/limix/commit/fedce90dd813f5e03b77fcc02850ae9290d18a35)]:
+  - @softistx/limix@0.9.4
+
 ## 0.2.6
 
 ### Patch Changes
