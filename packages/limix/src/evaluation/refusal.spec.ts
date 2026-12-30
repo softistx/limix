@@ -42,7 +42,7 @@ describe('isLimixRefusal', () => {
 });
 
 describe('refusalOfError', () => {
-	test('reads a code under auth.errors. or tenancy.errors. with a status', () => {
+	it('reads a code under auth.errors. or tenancy.errors. with a status', () => {
 		expect(
 			refusalOfError({ code: 'tenancy.errors.no-tenant', status: 404 }),
 		).toEqual({ code: 'tenancy.errors.no-tenant', status: 404, params: {} });
@@ -55,7 +55,7 @@ describe('refusalOfError', () => {
 		).toEqual({ code: 'auth.errors.x', status: 403, params: { a: '1' } });
 	});
 
-	test('reads nothing else', () => {
+	it('reads nothing else', () => {
 		expect(refusalOfError(new Error('x'))).toBeUndefined();
 		expect(
 			refusalOfError({ code: 'db.errors.x', status: 403 }),
