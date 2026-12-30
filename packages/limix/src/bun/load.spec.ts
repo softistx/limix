@@ -35,14 +35,16 @@ describe('loadRules', () => {
 
 	it('names the file in a validation error', async () => {
 		const path = await write('bad.yaml', 'limix: 1\nglobal: {}\n');
-		expect(loadRules(path)).rejects.toThrow(
+		await expect(loadRules(path)).rejects.toThrow(
 			`Invalid rules in ${path}: 1 issue`,
 		);
 	});
 
 	it('refuses another extension and an unreadable document', async () => {
 		const txt = await write('a.txt', 'limix: 1');
-		expect(loadRules(txt)).rejects.toThrow(/unsupported extension `\.txt`/);
+		await expect(loadRules(txt)).rejects.toThrow(
+			/unsupported extension `\.txt`/,
+		);
 		const broken = await write('b.json', '{ nope');
 		const error = await loadRules(broken).catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(RulesError);
