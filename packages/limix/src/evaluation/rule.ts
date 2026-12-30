@@ -1,7 +1,7 @@
 import type { CompiledCondition } from '../rules/compile/types';
 import type { Claims } from './claims';
 import { whenStep } from './conditions';
-import { dnfStep, floorStep, holdsPermission, holdsRole } from './permit';
+import { dnfStep, floorStep, heldPermissions, holdsRole } from './permit';
 import {
 	ALLOW,
 	CODE_FORBIDDEN,
@@ -80,7 +80,7 @@ export async function applyRule(
 		const step = dnfStep(
 			'permissions',
 			rule.permissions,
-			holdsPermission(env.claims),
+			heldPermissions(env.claims),
 		);
 		steps.push(step);
 		if (!step.passed) return forbidden();

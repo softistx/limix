@@ -303,12 +303,13 @@ function onError(error: unknown) {
 To ask "may this caller use this permission?" outside an evaluation (to hide
 what an agent cannot call, for example), `holdsPermission` is the same
 synchronous test the `permissions` terms use: a token of `scope`, and also in
-`permissions` when that claim is present. It does not read `authenticated`:
+`permissions` when that claim is present. Claims that are not
+`authenticated: true` hold nothing:
 
 ```ts
 import { holdsPermission } from '@softistx/limix'
 
-const can = claims.authenticated ? holdsPermission(claims) : () => false
+const can = holdsPermission(claims)
 can('documents:write')
 ```
 

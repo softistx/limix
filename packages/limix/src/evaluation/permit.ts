@@ -32,10 +32,11 @@ export function holdsRole(claims: Claims): (role: string) => boolean {
 }
 
 /**
- * In `scope` (a string, else nothing holds), and in `permissions` too when that
- * claim is present (a non-list holds nothing).
+ * The `permissions` test of the ladder: in `scope` (a string, else nothing
+ * holds), and in `permissions` too when that claim is present (a non-list holds
+ * nothing). `authenticated` is not read: the floor has judged it.
  */
-export function holdsPermission(claims: Claims): (name: string) => boolean {
+export function heldPermissions(claims: Claims): (name: string) => boolean {
 	const scope = new Set(
 		typeof claims.scope === 'string'
 			? claims.scope.split(' ').filter(Boolean)
@@ -46,6 +47,14 @@ export function holdsPermission(claims: Claims): (name: string) => boolean {
 			? undefined
 			: new Set(stringsOf(claims.permissions));
 	return (name) => scope.has(name) && (held === undefined || held.has(name));
+}
+
+/**
+ * The same test outside an evaluation, where no floor ran: claims that are not
+ * authenticated hold nothing.
+ */
+export function holdsPermission(claims: Claims): (name: string) => boolean {
+	return isAuthenticated(claims) ? heldPermissions(claims) : () => false;
 }
 
 /** Outer list OR, inner list AND; an empty alternative holds for nobody. */

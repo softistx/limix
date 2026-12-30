@@ -97,8 +97,8 @@ can('documents:read'); // true
 can('documents:write'); // false: in scope, but not in permissions
 ```
 
-It reads only `scope` and `permissions`, never `authenticated` or `roles`, so
-check `claims.authenticated` yourself first. A malformed claim holds nothing.
+It reads `authenticated`, `scope` and `permissions`, never `roles`. Claims that
+are not `authenticated: true` hold nothing, and neither does a malformed claim.
 
 ## Decision and refusal
 
