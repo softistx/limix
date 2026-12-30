@@ -19,6 +19,7 @@
 		"plugins:index": "bun run scripts/plugin-index.ts",
 		"plugins:check": "bun run scripts/plugin-index.ts --check",
 		"verify:artifacts": "bun run scripts/verify-artifacts.ts",
+		"check:published-types": "bun run scripts/check-published-types.ts",
 		"changeset:private": "bun run scripts/check-changesets.ts",
 		"changeset:status": "changeset status --since=origin/develop"
 	},
