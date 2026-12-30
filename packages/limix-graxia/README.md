@@ -17,9 +17,10 @@ bun add @softistx/limix-graxia @softistx/limix @softistx/graxia graphql
 required peers. `@softistx/graxia` must be 0.18.0 or later and below 1.0.0,
 `graphql` 17.1 or later 17.x, and `@softistx/limix` the caret range of the
 version this release was built against (the repository's `workspace:^` becomes
-`^<version>` when the package is packed). Your tsconfig resolves as a bundler
-does (`"moduleResolution": "bundler"`, which Bun and every bundler use): the
-declarations import without extensions, so `nodenext` is not supported.
+`^<version>` when the package is packed). The declarations resolve under
+`"moduleResolution": "bundler"` (which Bun and every bundler use) and under
+`nodenext`; under `nodenext`, take a `@softistx/graxia` whose own declarations
+resolve there (0.20.2 does).
 
 ## Usage
 

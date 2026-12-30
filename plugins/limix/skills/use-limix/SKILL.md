@@ -37,7 +37,8 @@ coverage spec) is
 in the repository: it is not in the tarball.
 
 The packages are published publicly on npmjs: installing them needs no token. Every package needs
-`typescript` 6 or 7 and `"moduleResolution": "bundler"`.
+`typescript` 6 or 7, with `"moduleResolution": "bundler"` or `nodenext`
+(`limix-alxia`: `bundler` only, as alxia's declarations need it).
 
 ## 1. Choose the package by need
 

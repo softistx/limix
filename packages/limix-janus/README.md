@@ -16,9 +16,9 @@ bun add @softistx/limix-janus @softistx/limix @softistx/janus
 peers. `@softistx/janus` must be 0.84.0 or later and below 1.0.0, and
 `@softistx/limix` the caret range of the version this release was built
 against (the repository's `workspace:^` becomes `^<version>` when the package
-is packed). Your tsconfig resolves as a bundler does
-(`"moduleResolution": "bundler"`, which Bun and every bundler use): the
-declarations import without extensions, so `nodenext` is not supported.
+is packed). The declarations resolve under `"moduleResolution": "bundler"`
+(which Bun and every bundler use) and under `nodenext`, which needs
+`@softistx/janus` 0.102.1 or later.
 
 ## Usage
 
