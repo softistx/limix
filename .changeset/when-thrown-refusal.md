@@ -1,5 +1,5 @@
 ---
-"@softistx/limix": patch
+"@softistx/limix": minor
 "@softistx/limix-alxia": patch
 "@softistx/limix-graxia": patch
 ---

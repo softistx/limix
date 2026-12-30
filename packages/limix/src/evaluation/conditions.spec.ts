@@ -66,6 +66,34 @@ describe('a when condition that throws', () => {
 		expect(field.refusal).toMatchObject(expected);
 	});
 
+	// `params` is read after the throw: copied at once, or the throw escapes then.
+	it.each([
+		[
+			'a getter',
+			{
+				get store(): string {
+					throw new Error('params read');
+				},
+			},
+		],
+		[
+			'a proxy',
+			new Proxy(
+				{},
+				{
+					ownKeys: () => {
+						throw new Error('params read');
+					},
+				},
+			),
+		],
+	])('keeps the 403 when %s in `params` throws', async (_, params) => {
+		const policy = gated({
+			plan: throwing({ code: DOWN, status: 503, params }),
+		});
+		expect(await refusalOf(policy)).toEqual(forbiddenBy('plan'));
+	});
+
 	it('does the same for an async condition that rejects', async () => {
 		const policy = gated({
 			plan: () =>

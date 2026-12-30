@@ -54,7 +54,9 @@ const REFUSAL_PREFIXES = ['auth.errors.', 'tenancy.errors.'];
  * The refusal an error stands for: an error carrying a string `code` under
  * `auth.errors.` or `tenancy.errors.` and a numeric `status`, as
  * `@softistx/alxia-access` reads one (a `TenancyError`, an `AccessError`).
- * Its `params` come along when they are an object, nothing else does.
+ * Its `params` come along when they are an object, copied here (own
+ * enumerable values, one level) so a getter that throws throws now and not
+ * when the refusal is answered; nothing else does.
  * `undefined` for anything else. The status is not bounded here.
  */
 export function refusalOfError(error: unknown): Refusal | undefined {
@@ -69,7 +71,7 @@ export function refusalOfError(error: unknown): Refusal | undefined {
 	}
 	const given =
 		typeof params === 'object' && params !== null
-			? (params as Record<string, unknown>)
+			? { ...(params as Record<string, unknown>) }
 			: {};
 	return { code, status, params: given };
 }
