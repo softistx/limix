@@ -12,6 +12,7 @@
 		"typecheck:scripts": "bun check -p scripts/tsconfig.json",
 		"test": "bun run --filter './packages/*' test && bun run --filter './examples/*' test && bun test ./scripts/",
 		"fix": "biome check",
+		"lint:promises": "bun lint --no-script -A all -D @typescript-eslint/no-floating-promises --rule 'bun:test/*: off' --rule 'eslint/*: off'",
 		"changeset": "changeset",
 		"changeset:version": "changeset version && bun install --lockfile-only",
 		"changeset:publish": "bun run build && bun run scripts/publish.ts",
