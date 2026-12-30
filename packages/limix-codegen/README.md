@@ -27,8 +27,8 @@ in as its own peer, but codegen never imports graxia: it reads
 bun add -d @softistx/limix-graxia graphql
 ```
 
-Your tsconfig resolves as a bundler does (`"moduleResolution": "bundler"`), and
-the generated file must be inside its `include`.
+The declarations resolve under `"moduleResolution": "bundler"` and `nodenext`.
+The generated file must be inside your tsconfig's `include`.
 
 ## The CLI
 

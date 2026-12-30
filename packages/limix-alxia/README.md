@@ -29,7 +29,8 @@ bun add @softistx/limix-graxia @softistx/alxia-graphql @softistx/graxia graphql
 `@softistx/alxia-graphql` 0.20.2 or later, `@softistx/graxia` 0.18.0 or later
 (both below 1.0.0), `graphql` 17.1 or later 17.x, and `@softistx/limix-graxia`.
 Your tsconfig resolves as a bundler does (`"moduleResolution": "bundler"`): the
-declarations import without extensions, so `nodenext` is not supported.
+declarations of `@softistx/alxia` and `@softistx/alxia-graphql` import without
+extensions, so `nodenext` is not supported with this package yet.
 
 ## Subpaths
 

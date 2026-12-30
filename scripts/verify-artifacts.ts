@@ -31,6 +31,11 @@
  * build on, against the install: a type a consumer's `.d.ts` must name and
  * the entry does not export fails there with TS2883, and nowhere else.
  *
+ * A second install, outside the workspace and with no library skipped,
+ * type-checks every subpath under `nodenext` and under `bundler`: an import a
+ * `.d.ts` gets wrong fails there, and `skipLibCheck` would hide it.
+ * `check-published-types.ts` runs the same check on the published versions.
+ *
  * Each check lives in `scripts/artifacts/`, one module per responsibility;
  * this file only runs them in order and stops at the first that fails.
  */
@@ -39,6 +44,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { classesDefinedOnce } from './artifacts/classes';
+import { consumerTypes } from './artifacts/consumer-types';
 import { declarationsEmit } from './artifacts/emit';
 import { importsDeclared } from './artifacts/imports';
 import { installAsConsumer, type Packed, pack } from './artifacts/install';
@@ -77,8 +83,8 @@ async function tarballsSound(
 			'peer that is on no registry, a sibling range other than the one its\n' +
 			'`workspace:` spec produces, an exact pin on a sibling, a package that\n' +
 			'lists itself, a license other than MIT or no LICENSE shipped, a\n' +
-			'`files` entry the tarball does not hold, test code shipped, or a\n' +
-			'scoped package not published as public. See AGENTS.md.',
+			'`files` entry the tarball does not hold, test code or an `.aot.ts`\n' +
+			'shipped, or a scoped package not published as public. See AGENTS.md.',
 	);
 	return false;
 }
@@ -98,7 +104,8 @@ async function main(): Promise<boolean> {
 			(await importsDeclared(workdir, packages)) &&
 			(await typesReachConsumer(workdir, packages)) &&
 			(await binsRun(workdir, packages)) &&
-			(await declarationsEmit(workdir, packages))
+			(await declarationsEmit(workdir, packages)) &&
+			(await consumerTypes(packages, packed))
 		);
 	} finally {
 		await rm(workdir, { recursive: true, force: true });

@@ -16,8 +16,8 @@ bun add @softistx/limix-publish @softistx/limix
 
 `@softistx/limix` and `typescript` (6 or 7) are required peers. The main entry
 uses no `node:` or Bun API, so it runs in a browser or an edge worker; the
-`limix-publish` command needs Bun. Your tsconfig resolves as a bundler does
-(`"moduleResolution": "bundler"`).
+`limix-publish` command needs Bun. The declarations resolve under
+`"moduleResolution": "bundler"` and `nodenext`.
 
 ## Usage
 

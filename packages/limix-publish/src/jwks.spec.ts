@@ -53,7 +53,7 @@ describe('jwksOf', () => {
 	});
 
 	it('refuses an empty list', async () => {
-		expect(jwksOf([])).rejects.toBeInstanceOf(PublishError);
+		await expect(jwksOf([])).rejects.toBeInstanceOf(PublishError);
 	});
 
 	it('refuses a duplicate kid', async () => {
@@ -68,7 +68,7 @@ describe('jwksOf', () => {
 
 	it('refuses an empty kid', async () => {
 		const { publicKey } = await pairFor('ES256');
-		expect(
+		await expect(
 			jwksOf([{ key: publicKey, kid: '', alg: 'ES256' }]),
 		).rejects.toBeInstanceOf(PublishError);
 	});
@@ -116,7 +116,7 @@ describe('jwksOf', () => {
 			expect(error.message).toContain(`does not fit ${alg}`);
 		}
 		const jwk = await exportJWK(ec.publicKey);
-		expect(
+		await expect(
 			jwksOf([{ key: jwk, kid: 'k', alg: 'EdDSA' }]),
 		).rejects.toBeInstanceOf(PublishError);
 	});

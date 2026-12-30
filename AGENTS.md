@@ -151,7 +151,9 @@ Declared divergences from janus:
   own.
 - No `typecheck:tsc` script: limix typechecks with `bun check` alone.
 - No "generated code is committed" CI step: no package commits generated code of its own (limix-codegen's golden `generated.fixtures.ts` is held by its spec).
-- No `format` or `lint` root scripts: `fix` covers both.
+- No `format` or `lint` root scripts: `fix` covers both. The one rule Biome
+  has no equivalent of, a promise nobody awaits, is `lint:promises` (CI runs
+  it after Biome).
 - `.gitignore` re-includes `packages/*/src/coverage/` (the `./coverage` subpath's
   source), which janus's `coverage` line, a test-report folder, would ignore, until
   softistx/janus anchors its `coverage` pattern (softistx/janus#1081).
@@ -193,7 +195,8 @@ through a `git-subdir` source. `claude plugin validate plugins/limix` must pass.
   `"private": true` never publishes.
 - **`verify:artifacts`** packs each package and loads the tarball. It refuses a
   package whose `publishConfig` is not `{ registry: npmjs, access: "public" }`, a build exiting 0 whose artifact does
-  not load, declarations that no longer compile, an import not declared as a
+  not load, declarations that no longer compile or do not resolve from a
+  consumer, a shipped `.aot.ts`, an import not declared as a
   dependency or peer, a runtime dependency that only types need, and duplicate
   classes (the highest packaging risk: two copies of a class break `instanceof`).
 - **Released issues**: the `close-issues` job of `publish.yml` closes the issues
@@ -210,5 +213,10 @@ Deliberate duplication:
 | `AuthzGraphqlAnswer` of `limix-alxia/src/authz.ts` | `RefusalAnswer` of `packages/limix-graxia/src/options.ts` | The main entry of limix-alxia must not import the optional limix-graxia peer, so the answer type is written out; `src/graphql/authz.types.spec.ts` fails `bun check` when the two drift. |
 | The conditional-routes fence of `docs/alxia.md` | `packages/limix-alxia/examples/conditional-routes.ts` | A byte copy of the example (marker `checked: conditional-routes.ts`) that `conditional-routes.spec.ts` holds: edit the file, then paste it. |
 
-Imports carry no extension; consumers resolve as a bundler does
-(`"moduleResolution": "bundler"`).
+Source imports carry no extension. `build.ts` writes the declarations with
+`Bun.build({ dts: true })`, which adds the `.js` Node needs, so a consumer
+resolves them under `bundler` and `nodenext` (`limix-alxia` under `bundler`
+only, until alxia's own declarations resolve under `nodenext`). `.aot.ts` files
+never ship. `verify:artifacts` type-checks the packed packages from a fresh
+consumer under both, and `check:published-types` runs that check on published
+versions.

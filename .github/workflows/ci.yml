@@ -41,6 +41,11 @@ jobs:
       # version, the one biome.json's $schema names, and never `latest`.
       - name: Lint code
         run: bunx biome ci
+      # The one rule Biome has no equivalent of: a promise nobody awaits, read
+      # from the types (an `expect(…).rejects` that asserts nothing). A
+      # sibling's types come from its source, so no build is needed first.
+      - name: Lint for floating promises
+        run: bun run lint:promises
       # A changeset naming a private package is consumed by `changeset
       # version` and published by nothing: the release stays in version mode.
       # A typo in a package name is the same release that never happens. It

@@ -30,8 +30,8 @@ describe('a user websocket at the limixGraphql path', () => {
 		app.get('/open', ok);
 		limixGraphql(app, { schema: schema(), limix });
 		app.ws('/graphql', {
-			open(ws) {
-				ws.send('secret-over-socket');
+			async open(ws) {
+				await ws.send('secret-over-socket');
 			},
 			message() {},
 		});

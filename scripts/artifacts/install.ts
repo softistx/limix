@@ -43,7 +43,7 @@ export async function pack(
 async function optionalPeersOf({
 	tarballs,
 	overrides,
-}: Packed): Promise<Record<string, string>> {
+}: Installable): Promise<Record<string, string>> {
 	const peers: Record<string, string> = {};
 	for (const { manifest } of tarballs) {
 		const meta =
@@ -81,13 +81,25 @@ export function workspaceTypeScript(
 }
 
 /**
- * Installs the tarballs in `workdir` as a consumer would; false if the install
- * fails. `overrides` makes the packages resolve to each other's tarballs, not
- * to the registry's published versions.
+ * What `installAsConsumer` installs: `overrides` names each package's source (a
+ * tarball, or a version for a published one), and the manifests give the
+ * optional peers.
+ */
+export type Installable = {
+	tarballs: readonly Pick<Tarball, 'manifest'>[];
+	overrides: Record<string, string>;
+};
+
+/**
+ * Installs the packages in `workdir` as a consumer would; false if the install
+ * fails. `overrides` makes them resolve to each other's tarballs, not to the
+ * registry's published versions (or, for a published check, to the versions
+ * asked for). `extra` adds dependencies of the consumer's own.
  */
 export async function installAsConsumer(
 	workdir: string,
-	packed: Packed,
+	packed: Installable,
+	extra: Record<string, string> = {},
 ): Promise<boolean> {
 	const { overrides } = packed;
 	const typescript = workspaceTypeScript(
@@ -101,6 +113,7 @@ export async function installAsConsumer(
 		dependencies: {
 			...(await optionalPeersOf(packed)),
 			...typescript,
+			...extra,
 			...overrides,
 		},
 		overrides,

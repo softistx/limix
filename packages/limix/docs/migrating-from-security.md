@@ -57,7 +57,8 @@ fails or warns before any code of yours changes:
 | `@softistx/janus` (for `@softistx/limix-janus`) | 0.84.0 or later, below 1.0.0 |
 | `typescript` | 6 or 7 |
 
-Your tsconfig must resolve as a bundler does (`"moduleResolution": "bundler"`).
+Your tsconfig resolves with `"moduleResolution": "bundler"` or `nodenext` (with
+`@softistx/limix-alxia`, `bundler` only).
 
 ## 2. The version key and `unmatched`
 

@@ -19,9 +19,9 @@ The package has two runtime dependencies, `zod` (the rules schema and its JSON
 schema) and `jose` (signed remote rules). Route patterns are compiled by limix
 itself, and `loadRules` uses Bun's own file and YAML APIs.
 
-`typescript` (6 or 7) is a required peer. Your tsconfig resolves as a bundler
-does (`"moduleResolution": "bundler"`, which Bun and every bundler use): the
-declarations import without extensions, so `nodenext` is not supported.
+`typescript` (6 or 7) is a required peer. The declarations resolve under
+`"moduleResolution": "bundler"` (which Bun and every bundler use) and under
+`nodenext`.
 
 ## Subpaths
 
