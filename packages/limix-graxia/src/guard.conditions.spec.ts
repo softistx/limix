@@ -59,3 +59,37 @@ describe('guardSchema, a refusal code per condition', () => {
 		});
 	});
 });
+
+describe('guardSchema, a condition that throws a refusal', () => {
+	const gated = guardSchema(fixtureSchema(), {
+		policy: compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				graphql: { Query: { me: { authenticated: true, when: ['plan'] } } },
+			}),
+			{
+				conditions: {
+					plan: async () => {
+						throw Object.assign(new Error('the plan store is down'), {
+							code: 'auth.errors.unavailable',
+							status: 503,
+						});
+					},
+				},
+			},
+		),
+		claims: (ctx: { who: Claims }) => ctx.who,
+	});
+
+	test('answers its code and status, not forbidden, and none of its message', async () => {
+		const result = await run(gated, '{ me }', as(claims.reader));
+		expect(result.data).toEqual({ me: null });
+		expect(result.errors?.[0]?.message).toBe('auth.errors.unavailable');
+		expect(result.errors?.[0]?.extensions).toEqual({
+			code: 'auth.errors.unavailable',
+			status: 503,
+			http: { status: 503, headers: { 'retry-after': '5' } },
+		});
+	});
+});

@@ -53,3 +53,50 @@ describe('limixGuard, a refusal code per condition', () => {
 		expect(await res.json()).toEqual({ code: 'auth.errors.unauthenticated' });
 	});
 });
+
+describe('limixGuard, a condition that throws', () => {
+	const gated = (thrown: () => unknown) =>
+		compilePolicy(
+			definePolicy({
+				limix: 1,
+				global: { unmatched: 'deny' },
+				rest: { '/me': { GET: { authenticated: true, when: ['plan'] } } },
+			}),
+			{
+				conditions: {
+					plan: async () => {
+						throw thrown();
+					},
+				},
+			},
+		);
+	const down = () =>
+		Object.assign(new Error('the plan store is down'), {
+			code: 'auth.errors.unavailable',
+			status: 503,
+		});
+
+	test('a refusal-shaped error is answered with its code and status, a 503 asking to retry', async () => {
+		const res = await call(guardedApp({ policy: gated(down) }), '/me', {
+			who: 'reader',
+		});
+		expect(res.status).toBe(503);
+		expect(res.headers.get('retry-after')).toBe('5');
+		expect(await res.json()).toEqual({ code: 'auth.errors.unavailable' });
+	});
+
+	test('any other error stays a 403', async () => {
+		const app = guardedApp({ policy: gated(() => new Error('boom')) });
+		const res = await call(app, '/me', { who: 'reader' });
+		expect(res.status).toBe(403);
+		expect(await res.json()).toEqual({
+			code: 'auth.errors.forbidden',
+			params: { condition: 'plan' },
+		});
+	});
+
+	test('an anonymous caller is still 401', async () => {
+		const res = await call(guardedApp({ policy: gated(down) }), '/me');
+		expect(res.status).toBe(401);
+	});
+});

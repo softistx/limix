@@ -71,6 +71,7 @@ test('the public surface', () => {
 		'outageReporter',
 		'parseRules',
 		'policySource',
+		'refusalOfError',
 		'staticSource',
 	]);
 });

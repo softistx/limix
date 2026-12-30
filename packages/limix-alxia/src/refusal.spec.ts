@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { alxia, defineMiddleware } from '@softistx/alxia';
 import { LimixRefusal, type Refusal } from '@softistx/limix';
 import type { MapRefusal } from './options';
-import { answer, refusalOfError } from './refusal';
+import { answer } from './refusal';
 
 function appAnswering(
 	errors: 'json' | 'problem',
@@ -15,33 +15,6 @@ function appAnswering(
 }
 const get = (app: { fetch(r: Request): Promise<Response> | Response }) =>
 	Promise.resolve(app.fetch(new Request('http://localhost/x')));
-
-describe('refusalOfError', () => {
-	test('reads a code under auth.errors. or tenancy.errors. with a status', () => {
-		expect(
-			refusalOfError({ code: 'tenancy.errors.no-tenant', status: 404 }),
-		).toEqual({ code: 'tenancy.errors.no-tenant', status: 404, params: {} });
-		expect(
-			refusalOfError({
-				code: 'auth.errors.x',
-				status: 403,
-				params: { a: '1' },
-			}),
-		).toEqual({ code: 'auth.errors.x', status: 403, params: { a: '1' } });
-	});
-
-	test('reads nothing else', () => {
-		expect(refusalOfError(new Error('x'))).toBeUndefined();
-		expect(
-			refusalOfError({ code: 'db.errors.x', status: 403 }),
-		).toBeUndefined();
-		expect(
-			refusalOfError({ code: 'auth.errors.x', status: '403' }),
-		).toBeUndefined();
-		expect(refusalOfError(null)).toBeUndefined();
-		expect(refusalOfError('auth.errors.x')).toBeUndefined();
-	});
-});
 
 describe('answer', () => {
 	const refusal = new LimixRefusal('auth.errors.forbidden', 403);

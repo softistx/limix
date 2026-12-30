@@ -43,7 +43,8 @@ export function opensToAll(rule: RuleTerms | undefined): boolean {
 
 /**
  * The ladder of one matched rule, cheapest first: sign-in (401), roles,
- * permissions and `when` (403), then the relation rungs (their own answer).
+ * permissions and `when` (403, or the refusal a condition threw), then the
+ * relation rungs (their own answer).
  * Every stage is pushed on `steps`, so `explain` and the evaluators walk the
  * same code. A relation rung is the only stage that leaves the process.
  */
@@ -88,10 +89,13 @@ export async function applyRule(
 		const { step, failed } = await whenStep(rule.when, conditions, env.context);
 		steps.push(step);
 		if (failed) {
+			const thrown = failed.refusal;
 			return refuse(
-				new LimixRefusal(failed.code ?? CODE_FORBIDDEN, 403, {
-					condition: failed.name,
-				}),
+				thrown
+					? new LimixRefusal(thrown.code, thrown.status, thrown.params)
+					: new LimixRefusal(failed.code ?? CODE_FORBIDDEN, 403, {
+							condition: failed.name,
+						}),
 			);
 		}
 	}

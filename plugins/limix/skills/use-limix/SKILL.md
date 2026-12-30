@@ -136,7 +136,10 @@ export const policy = compilePolicy(rules, { conditions })
   `{ claims, request, args, source, info }` (REST fills `request`, GraphQL
   fills `args` and `source`). Give `definePolicy` and `compilePolicy` the same
   `conditions` object: the first only reads its keys to type `when`, the
-  second runs it.
+  second runs it. A condition that cannot answer throws a refusal (`code`
+  under `auth.errors.` or `tenancy.errors.`, `status` 400 to 599), which the
+  caller gets instead of the 403; any other throw is the 403 (`limix`
+  `docs/evaluation.md`).
 - Claims are `{ authenticated, subject?: { type, id }, roles?, permissions?,
   scope? }` (`docs/evaluation.md`). A permission must be in the space-separated
   `scope`, and also in `permissions` when that list is present; without

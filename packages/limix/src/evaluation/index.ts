@@ -12,6 +12,7 @@ export {
 	isLimixRefusal,
 	LimixRefusal,
 	type Refusal,
+	refusalOfError,
 } from './refusal';
 export type { RelationChecker, RelationQuery } from './relations';
 export { evaluateRest, type RestInput, type RestRequest } from './rest';

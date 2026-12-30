@@ -48,6 +48,32 @@ export function isLimixRefusal(value: unknown): value is LimixRefusal {
 	);
 }
 
+const REFUSAL_PREFIXES = ['auth.errors.', 'tenancy.errors.'];
+
+/**
+ * The refusal an error stands for: an error carrying a string `code` under
+ * `auth.errors.` or `tenancy.errors.` and a numeric `status`, as
+ * `@softistx/alxia-access` reads one (a `TenancyError`, an `AccessError`).
+ * Its `params` come along when they are an object, nothing else does.
+ * `undefined` for anything else. The status is not bounded here.
+ */
+export function refusalOfError(error: unknown): Refusal | undefined {
+	if (typeof error !== 'object' || error === null) return undefined;
+	const { code, status, params } = error as Record<string, unknown>;
+	if (
+		typeof code !== 'string' ||
+		typeof status !== 'number' ||
+		!REFUSAL_PREFIXES.some((prefix) => code.startsWith(prefix))
+	) {
+		return undefined;
+	}
+	const given =
+		typeof params === 'object' && params !== null
+			? (params as Record<string, unknown>)
+			: {};
+	return { code, status, params: given };
+}
+
 /** The answer of an evaluation: let it through, or refuse with a reason. */
 export type Decision =
 	| { readonly allow: true }

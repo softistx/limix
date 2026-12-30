@@ -8,31 +8,6 @@ import {
 import type { LimixRefusal, Refusal } from '@softistx/limix';
 import type { ErrorStatus, MapRefusal } from './options';
 
-const PREFIXES = ['auth.errors.', 'tenancy.errors.'];
-
-/**
- * The refusal an error stands for: an error carrying a string `code` under
- * `auth.errors.` or `tenancy.errors.` and a numeric `status`, as
- * `@softistx/alxia-access` reads one (a `TenancyError`, an `AccessError`).
- * `undefined` for anything else.
- */
-export function refusalOfError(error: unknown): Refusal | undefined {
-	if (typeof error !== 'object' || error === null) return undefined;
-	const { code, status, params } = error as Record<string, unknown>;
-	if (
-		typeof code !== 'string' ||
-		typeof status !== 'number' ||
-		!PREFIXES.some((prefix) => code.startsWith(prefix))
-	) {
-		return undefined;
-	}
-	const given =
-		typeof params === 'object' && params !== null
-			? (params as Record<string, unknown>)
-			: {};
-	return { code, status, params: given };
-}
-
 const isErrorStatus = (status: number): boolean =>
 	Number.isInteger(status) && status >= 400 && status <= 599;
 

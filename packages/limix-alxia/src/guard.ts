@@ -5,11 +5,12 @@ import {
 	isLimixRefusal,
 	isPolicySource,
 	type RelationChecker,
+	refusalOfError,
 } from '@softistx/limix';
 import { claimApp, declaredRoutes, registerGuard, skipTest } from './endpoints';
 import { makeHeld } from './held';
 import { checkOptions, type LimixAlxiaOptions } from './options';
-import { answer, refusalOfError } from './refusal';
+import { answer } from './refusal';
 import { restCall } from './request';
 import { checkGuard, guardError, refusalCodeProblems } from './setup-check';
 

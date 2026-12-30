@@ -117,6 +117,10 @@ A `LimixRefusal` is a neutral object, with no HTTP framework in it:
 | `auth.errors.not-found` | 404 | A relation rung failed and answers `NOT_FOUND` (the default) |
 | `limix.errors.unavailable` | 503 | The source holds no policy, or the rule declares relations and no `RelationChecker` was given. `params.reason` is `no-policy` or `no-relation-checker` |
 
+A `when` condition that
+[throws a refusal](#a-condition-that-throws-a-refusal) answers that one, with
+its own code and status.
+
 A relation rung that names a `code` answers with it, in place of
 `auth.errors.not-found` or `auth.errors.forbidden`. `@softistx/alxia-access`'s
 `refusalOf` reads only codes under `auth.errors.` or `tenancy.errors.`, so a
@@ -160,11 +164,49 @@ Each matched rule is checked cheapest first, and the first failure answers:
    that is not a list holds nothing), in that
    list too.
 4. **`when`** (403): every named condition must hold. A predicate that throws,
-   or answers anything but `true`, denies. The `when` step's term for a failing
-   condition carries its registered `code` (`TermStep.code`) when it has one.
+   or answers anything but `true`, denies; a thrown
+   [refusal](#a-condition-that-throws-a-refusal) is answered as it is. The
+   `when` step's term for a failing condition carries its registered `code`
+   (`TermStep.code`) when it has one.
 5. **`relations`** (404 or 403, as each rung says), one rung after the other.
    See [Relations](relations.md). Only this stage leaves the process, so it
    runs last.
+
+### A condition that throws a refusal
+
+A predicate that cannot answer (the store it reads is down) can throw a refusal,
+so the caller gets that answer and not a 403 that reads as a decision
+(schematic: `planOf` is yours):
+
+```ts
+import { type ConditionMap, LimixRefusal } from '@softistx/limix'
+
+const conditions = {
+  paidPlan: async ({ claims }) => {
+    const plan = await planOf(claims).catch(() => {
+      throw new LimixRefusal('auth.errors.unavailable', 503)
+    })
+    return plan === 'paid'
+  },
+} satisfies ConditionMap
+```
+
+A thrown value is a refusal when it has a string `code` under `auth.errors.` or
+`tenancy.errors.` and an integer `status` from 400 to 599, the prefixes
+`refusalOfError(error)` reads. It need not be a `LimixRefusal`: a
+`TenancyError` or an `AccessError` counts.
+
+- The refusal carries the thrown `code`, `status` and `params` (when `params` is
+  an object). Nothing else of the error reaches it, and no `params.condition`.
+  `params` reach the client, so put nothing internal in them.
+- The rule still does not pass: the conditions after it are not run and the
+  relation rungs are not asked.
+- Sign-in, `roles`, `permissions` and the conditions listed before it come
+  first: an anonymous caller still gets 401, one without the role 403.
+- `explain` still names the condition on the failing term, with its registered
+  `code` when it has one, and the step's `note` has the error's message.
+- Anything else thrown (another prefix, `limix.errors.unavailable` included, no
+  `status`, a 2xx or 3xx status) is the 403 of a failing condition.
 
 ## REST
 
