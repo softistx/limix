@@ -1,5 +1,21 @@
 # @softistx/limix-codegen
 
+## 0.5.4
+
+### Patch Changes
+
+- [#130](https://github.com/softistx/limix/pull/130) [`d1bbbaa`](https://github.com/softistx/limix/commit/d1bbbaa0175ebaddb31b08379876571d3422fc5d) Thanks [@SteveGT96](https://github.com/SteveGT96)! - The type declarations are now written by Bun's build. They resolve under
+  `"moduleResolution": "nodenext"` (and `"node16"`) as well as `"bundler"`: their
+  relative imports carry the `.js` Node needs. Declaration maps (`.d.ts.map`) no
+  longer ship. The API does not change, and there is nothing to adapt.
+  
+  `@softistx/alxia` and `@softistx/alxia-graphql` do not yet ship declarations
+  that resolve under `nodenext`: with `limix-alxia`, keep `bundler` if
+  `skipLibCheck` is off.
+- Updated dependencies [[`d1bbbaa`](https://github.com/softistx/limix/commit/d1bbbaa0175ebaddb31b08379876571d3422fc5d)]:
+  - @softistx/limix@0.10.1
+  - @softistx/limix-graxia@0.4.3
+
 ## 0.5.3
 
 ### Patch Changes
