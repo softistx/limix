@@ -528,7 +528,9 @@ A refusal with status 403. The caller is signed in but `roles`, `permissions` or
 a `when` condition failed, a `FORBIDDEN` relation rung refused, or no rule names
 the route and `global.unmatched` is `deny`. Run `explain` with the same input:
 the step with `passed: false` is the one. A `when` predicate that throws also
-lands here; its message is in the step's `note`.
+lands here, unless it threw a
+[refusal](evaluation.md#a-condition-that-throws-a-refusal); its message is in
+the step's `note`.
 
 ## auth.errors.forbidden, params.condition
 
@@ -536,7 +538,8 @@ A `when` condition failed, and the refusal names it: `params.condition` is the
 name registered in `conditions`. The step with `passed: false` in `explain`
 shows the same name. If the condition registered a `code`, the refusal carries
 that code instead of `auth.errors.forbidden`, still with status 403 and the same
-`params.condition`. A condition that throws lands here too; its message is in
+`params.condition`. A condition that throws lands here too, unless it threw a
+[refusal](evaluation.md#a-condition-that-throws-a-refusal); its message is in
 the step's `note`.
 
 ## a condition is a function or `{ check, code? }`

@@ -4,6 +4,7 @@ import {
 	LIMIX_REFUSAL,
 	LimixRefusal,
 	type Refusal,
+	refusalOfError,
 } from './refusal';
 
 describe('LimixRefusal', () => {
@@ -37,5 +38,32 @@ describe('isLimixRefusal', () => {
 		for (const value of [null, undefined, 'x', {}, new Error('x')]) {
 			expect(isLimixRefusal(value)).toBe(false);
 		}
+	});
+});
+
+describe('refusalOfError', () => {
+	it('reads a code under auth.errors. or tenancy.errors. with a status', () => {
+		expect(
+			refusalOfError({ code: 'tenancy.errors.no-tenant', status: 404 }),
+		).toEqual({ code: 'tenancy.errors.no-tenant', status: 404, params: {} });
+		expect(
+			refusalOfError({
+				code: 'auth.errors.x',
+				status: 403,
+				params: { a: '1' },
+			}),
+		).toEqual({ code: 'auth.errors.x', status: 403, params: { a: '1' } });
+	});
+
+	it('reads nothing else', () => {
+		expect(refusalOfError(new Error('x'))).toBeUndefined();
+		expect(
+			refusalOfError({ code: 'db.errors.x', status: 403 }),
+		).toBeUndefined();
+		expect(
+			refusalOfError({ code: 'auth.errors.x', status: '403' }),
+		).toBeUndefined();
+		expect(refusalOfError(null)).toBeUndefined();
+		expect(refusalOfError('auth.errors.x')).toBeUndefined();
 	});
 });

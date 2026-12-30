@@ -233,6 +233,11 @@ A refusal-shaped error thrown while the claims resolve (an error with a string
 a `TenancyError` from an unknown tenant) is answered as a refusal with its own
 code and status. Any other error propagates to alxia's error handling.
 
+A `when` condition that throws such an error, with a status from 400 to 599, is
+answered the same way instead of the 403, `mapRefusal` and the 503's
+`retry-after` included; any other throw stays the 403 (core's
+[evaluation guide](../../limix/docs/evaluation.md#a-condition-that-throws-a-refusal)).
+
 `claims` is read only when the matched rule needs the caller: a `public` rule
 and a route under `unmatched: allow` never run it, so a refusal it would throw
 (an unknown tenant) is not raised there either. A tenant check that must hold

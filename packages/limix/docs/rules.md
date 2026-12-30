@@ -497,7 +497,9 @@ const policy = compilePolicy(rules, {
 A failing condition answers 403 with its `code`, or `auth.errors.forbidden` when
 it has none, and `params: { condition: '<name>' }` either way, so a host can word
 the refusal by condition. The code never changes the decision or the status. A
-condition that throws, or answers anything but `true`, denies with the same code.
+condition that throws, or answers anything but `true`, denies with the same code,
+except that a thrown refusal is answered with its own code, status and params
+([evaluation](evaluation.md#a-condition-that-throws-a-refusal)).
 An entry that is neither a function nor `{ check: function, code?: non-blank
 string }` throws a `RulesError` at `compilePolicy` (path `conditions.<name>`). A
 host that reads refusals by `auth.errors.` (an alxia host) keeps the code under

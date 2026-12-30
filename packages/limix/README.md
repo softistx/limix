@@ -49,6 +49,7 @@ declarations import without extensions, so `nodenext` is not supported.
 | `staticSource(policy)`, `mutableSource(initial?)`, `policySource(impl)`, `isPolicySource` | Where an evaluator gets its policy; an empty source refuses with `limix.errors.unavailable`. `mutableSource` adds `swap(policy \| null)`; `policySource` brands your own `{ current, subscribe }` |
 | `outageReporter(report)` | Logs "the source holds no policy" once per withdrawal, not once per request |
 | `LimixRefusal`, `isLimixRefusal` | The neutral refusal `{ code, status, params }` and its guard. Copies of this package recognise each other's refusals and sources through the registry keys `Symbol.for('limix.refusal')` and `Symbol.for('limix.policy-source')`; the symbols themselves are not exported |
+| `refusalOfError(error)` | The `Refusal` an error stands for: a string `code` under `auth.errors.` or `tenancy.errors.`, a numeric `status` (not bounded here) and `params` when an object; `undefined` for anything else. A `when` condition's throw is read with it ([evaluation](docs/evaluation.md#a-condition-that-throws-a-refusal)) |
 | `CODE_UNAUTHENTICATED`, `CODE_FORBIDDEN`, `CODE_NOT_FOUND`, `CODE_UNAVAILABLE` | The refusal codes: `auth.errors.unauthenticated`, `auth.errors.forbidden`, `auth.errors.not-found`, `limix.errors.unavailable` |
 | `RulesError` | Thrown for invalid rules; `error.issues` lists every issue |
 | `LIMIX_FORMAT_VERSION` | The format version, `1` |
@@ -252,8 +253,9 @@ const decision = await evaluateRest(policy, {
 if (!decision.allow) console.log(decision.refusal.status, decision.refusal.code)
 ```
 
-The ladder is 401, then 403 (`roles`, `permissions`, `when`), then each
-relation rung's own answer (404 by default); the `RelationChecker` is called
+The ladder is 401, then 403 (`roles`, `permissions`, `when`; a condition that
+[throws a refusal](docs/evaluation.md#a-condition-that-throws-a-refusal) answers
+that one), then each relation rung's own answer (404 by default); the `RelationChecker` is called
 once per rung with every query of that rung. A GraphQL field goes through
 `evaluateField`, and `explain` takes the same input as either and returns the
 `steps` it went through:
@@ -301,12 +303,13 @@ function onError(error: unknown) {
 To ask "may this caller use this permission?" outside an evaluation (to hide
 what an agent cannot call, for example), `holdsPermission` is the same
 synchronous test the `permissions` terms use: a token of `scope`, and also in
-`permissions` when that claim is present. It does not read `authenticated`:
+`permissions` when that claim is present. Claims that are not
+`authenticated: true` hold nothing:
 
 ```ts
 import { holdsPermission } from '@softistx/limix'
 
-const can = claims.authenticated ? holdsPermission(claims) : () => false
+const can = holdsPermission(claims)
 can('documents:write')
 ```
 
