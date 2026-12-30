@@ -57,13 +57,13 @@
 		]
 	},
 	"devDependencies": {
-		"@softistx/alxia": "^0.29.2",
-		"@softistx/alxia-graphql": "^0.21.2",
+		"@softistx/alxia": "^0.30.0",
+		"@softistx/alxia-graphql": "^0.21.4",
 		"@softistx/graxia": "^0.20.2",
 		"@softistx/limix": "workspace:^",
 		"@softistx/limix-graxia": "workspace:^",
 		"@types/bun": "^1.5.0",
-		"graphql": "^17.1.0"
+		"graphql": "^17.2.0"
 	},
 	"peerDependencies": {
 		"@softistx/alxia": ">=0.28.0 <1.0.0",
