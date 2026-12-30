@@ -1,5 +1,22 @@
 # @softistx/limix
 
+## 0.10.0
+
+### Minor Changes
+
+- [#128](https://github.com/softistx/limix/pull/128) [`a0dcb21`](https://github.com/softistx/limix/commit/a0dcb214081febc4ec4b6e621a46408116ca0b44) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Behaviour change: `holdsPermission(claims)` answers `false` for every permission
+  when `claims.authenticated` is not `true`; it used to answer from `scope` and
+  `permissions` alone. A caller that checked `authenticated` before the call can
+  drop that check. A caller that relied on the grants of claims it had not marked
+  authenticated must set `authenticated: true` on them. Evaluations are unchanged.
+
+- [#128](https://github.com/softistx/limix/pull/128) [`a0dcb21`](https://github.com/softistx/limix/commit/a0dcb214081febc4ec4b6e621a46408116ca0b44) Thanks [@SteveGT96](https://github.com/SteveGT96)! - A `when` condition that throws a refusal (a string `code` under `auth.errors.` or
+  `tenancy.errors.` and an integer `status` from 400 to 599) now answers that
+  refusal, with its `code`, `status` and `params`, instead of 403
+  `auth.errors.forbidden`. The rule still does not pass, and any other throw stays
+  the 403. `@softistx/limix` exports `refusalOfError`, the recogniser
+  `@softistx/limix-alxia` reads a claims error with.
+
 ## 0.9.4
 
 ### Patch Changes
