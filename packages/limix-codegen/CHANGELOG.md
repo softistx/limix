@@ -1,5 +1,13 @@
 # @softistx/limix-codegen
 
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [[`a0dcb21`](https://github.com/softistx/limix/commit/a0dcb214081febc4ec4b6e621a46408116ca0b44), [`a0dcb21`](https://github.com/softistx/limix/commit/a0dcb214081febc4ec4b6e621a46408116ca0b44)]:
+  - @softistx/limix@0.10.0
+  - @softistx/limix-graxia@0.4.2
+
 ## 0.5.2
 
 ### Patch Changes

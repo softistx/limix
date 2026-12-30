@@ -1,5 +1,12 @@
 # @softistx/limix-publish
 
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [[`a0dcb21`](https://github.com/softistx/limix/commit/a0dcb214081febc4ec4b6e621a46408116ca0b44), [`a0dcb21`](https://github.com/softistx/limix/commit/a0dcb214081febc4ec4b6e621a46408116ca0b44)]:
+  - @softistx/limix@0.10.0
+
 ## 0.2.7
 
 ### Patch Changes
