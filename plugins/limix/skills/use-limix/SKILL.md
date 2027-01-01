@@ -1,16 +1,10 @@
 ---
 name: use-limix
 description: >-
-  Wire and use @softistx/limix and its sibling packages in an application:
-  pick the package by need (core rules and evaluation, the alxia or graxia
-  guard, janus relations, codegen types, signed remote policies) and follow
-  the code-first path: limix-codegen types, definePolicy, compilePolicy, the
-  guard, and coverage in the green bar. This is the index: the packages ship
-  the detail. Use when an app depends on any @softistx/limix* package; when it
-  writes or changes an authorization policy (roles, permissions, conditions,
-  relations, public or authenticated routes and fields); when it adds a REST
-  route, a GraphQL field or any operation that needs a rule; or when an error
-  mentions limix, auth.errors.*, policy-mismatch or a refusal.
+  Wire @softistx/limix* authorization. Use when an app depends on it, writes
+  or changes a policy (roles, permissions, conditions, relations, public or
+  authenticated access), adds a REST route, GraphQL field or operation needing
+  a rule, or on a limix, auth.errors.*, policy-mismatch or refusal error.
 ---
 
 # Skill: Use the limix packages
